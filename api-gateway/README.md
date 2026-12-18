@@ -19,8 +19,10 @@ for example `export CATALOG_SERVICE_URL=http://catalog-service:8081`.
 | `/api/v1/analytics` | `ANALYTICS_SERVICE_URL` | `http://localhost:8085` |
 
 The [Catalog endpoints](../services/catalog-service/README.md#endpoints) handle
-track metadata, publishing, archiving and search. The other four paths are
-reserved for services that have no business endpoints yet.
+track metadata, publishing, archiving and search.
+[`POST /api/v1/orders`](../services/order-service/README.md#try-it-through-docker-compose)
+routes to Order, which checks the track directly with Catalog.
+The other three paths are reserved for future endpoints.
 
 ## Run locally
 

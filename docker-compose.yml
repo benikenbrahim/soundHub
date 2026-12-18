@@ -4,7 +4,7 @@ name: soundhub
 x-microservice: &microservice
   restart: unless-stopped
   networks: [soundhub-network]
-  depends_on:
+  depends_on: &service-dependencies
     postgres:
       condition: service_healthy
     rabbitmq:
@@ -86,11 +86,18 @@ services:
   order-service:
     <<: *microservice
     build: ./services/order-service
+    depends_on:
+      <<: *service-dependencies
+      catalog-service:
+        condition: service_healthy
     environment:
       <<: *service-environment
       SERVER_PORT: 8082
       ORDER_DB_URL: jdbc:postgresql://postgres:5432/order_db
       ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD}
+      CATALOG_SERVICE_URL: ${CATALOG_SERVICE_URL:-http://catalog-service:8081}
+      CATALOG_CONNECT_TIMEOUT: ${CATALOG_CONNECT_TIMEOUT:-2s}
+      CATALOG_READ_TIMEOUT: ${CATALOG_READ_TIMEOUT:-3s}
 
   payment-service:
     <<: *microservice
@@ -128,8 +135,8 @@ services:
     environment:
       SERVER_PORT: 8080
       JAVA_TOOL_OPTIONS: "-Xmx256m -XX:ActiveProcessorCount=2"
-      CATALOG_SERVICE_URL: http://catalog-service:8081
-      ORDER_SERVICE_URL: http://order-service:8082
+      CATALOG_SERVICE_URL: ${CATALOG_SERVICE_URL:-http://catalog-service:8081}
+      ORDER_SERVICE_URL: ${ORDER_SERVICE_URL:-http://order-service:8082}
       PAYMENT_SERVICE_URL: http://payment-service:8083
       LICENSE_SERVICE_URL: http://license-service:8084
       ANALYTICS_SERVICE_URL: http://analytics-service:8085

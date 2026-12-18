@@ -5,8 +5,9 @@ who knows a track ID can read that track, including drafts and archived tracks.
 
 ## Try it through the gateway
 
-From the repository root, follow the [backend setup](../../README.md#run-the-backend-locally)
-to prepare `.env`. Then start Docker Compose and create a draft.
+From the repository root, keep your existing `.env`. On a fresh checkout,
+run `cp .env.example .env` and replace the example passwords. Then start
+Docker Compose and create a draft.
 
 ```bash
 docker compose up -d --build --wait

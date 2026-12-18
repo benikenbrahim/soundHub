@@ -1,6 +1,11 @@
 server:
   port: 8082
 
+catalog:
+  base-url: ${CATALOG_SERVICE_URL:http://localhost:8081}
+  connect-timeout: ${CATALOG_CONNECT_TIMEOUT:2s}
+  read-timeout: ${CATALOG_READ_TIMEOUT:3s}
+
 spring:
   application:
     name: order-service
