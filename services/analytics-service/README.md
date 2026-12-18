@@ -35,7 +35,7 @@ introduces a fallback value.
 
 - `ANALYTICS_DB_PASSWORD` comes from the repository’s root `.env`.
   `ANALYTICS_DB_URL` and `ANALYTICS_DB_USER` default to
-  `jdbc:postgresql://localhost:5432/analytics_db` and `analytics_user`.
+  `jdbc:postgresql://localhost:5433/analytics_db` and `analytics_user`.
 - HikariCP reuses up to five database connections. Flyway is enabled and will look
   for migrations on the classpath under `db/migration`. Hibernate’s `validate`
   mode checks mappings against the schema. With Open Session in View disabled,

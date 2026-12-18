@@ -5,7 +5,7 @@ spring:
   application:
     name: order-service
   datasource:
-    url: ${ORDER_DB_URL:jdbc:postgresql://localhost:5432/order_db}
+    url: ${ORDER_DB_URL:jdbc:postgresql://localhost:5433/order_db}
     username: ${ORDER_DB_USER:order_user}
     password: ${ORDER_DB_PASSWORD}
     hikari:

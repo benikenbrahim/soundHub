@@ -35,7 +35,7 @@ introduces a fallback value.
 
 - `ORDER_DB_PASSWORD` comes from the repository’s root `.env`.
   `ORDER_DB_URL` and `ORDER_DB_USER` default to
-  `jdbc:postgresql://localhost:5432/order_db` and `order_user`.
+  `jdbc:postgresql://localhost:5433/order_db` and `order_user`.
 - HikariCP reuses up to five database connections. Flyway is enabled and will look
   for migrations on the classpath under `db/migration`. Hibernate’s `validate`
   mode checks mappings against the schema. With Open Session in View disabled,

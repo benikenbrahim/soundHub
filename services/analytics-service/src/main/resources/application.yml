@@ -5,7 +5,7 @@ spring:
   application:
     name: analytics-service
   datasource:
-    url: ${ANALYTICS_DB_URL:jdbc:postgresql://localhost:5432/analytics_db}
+    url: ${ANALYTICS_DB_URL:jdbc:postgresql://localhost:5433/analytics_db}
     username: ${ANALYTICS_DB_USER:analytics_user}
     password: ${ANALYTICS_DB_PASSWORD}
     hikari:

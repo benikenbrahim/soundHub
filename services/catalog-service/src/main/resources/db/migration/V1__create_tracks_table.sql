@@ -1,0 +1,6 @@
+CREATE TABLE tracks (
+    id UUID PRIMARY KEY,
+    title VARCHAR(200) NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL
+);

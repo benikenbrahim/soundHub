@@ -5,7 +5,7 @@ spring:
   application:
     name: catalog-service
   datasource:
-    url: ${CATALOG_DB_URL:jdbc:postgresql://localhost:5432/catalog_db}
+    url: ${CATALOG_DB_URL:jdbc:postgresql://localhost:5433/catalog_db}
     username: ${CATALOG_DB_USER:catalog_user}
     password: ${CATALOG_DB_PASSWORD}
     hikari:

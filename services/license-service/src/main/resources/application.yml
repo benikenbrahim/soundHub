@@ -5,7 +5,7 @@ spring:
   application:
     name: license-service
   datasource:
-    url: ${LICENSE_DB_URL:jdbc:postgresql://localhost:5432/license_db}
+    url: ${LICENSE_DB_URL:jdbc:postgresql://localhost:5433/license_db}
     username: ${LICENSE_DB_USER:license_user}
     password: ${LICENSE_DB_PASSWORD}
     hikari:

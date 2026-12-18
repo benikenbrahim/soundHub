@@ -35,7 +35,7 @@ introduces a fallback value.
 
 - `LICENSE_DB_PASSWORD` comes from the repository’s root `.env`.
   `LICENSE_DB_URL` and `LICENSE_DB_USER` default to
-  `jdbc:postgresql://localhost:5432/license_db` and `license_user`.
+  `jdbc:postgresql://localhost:5433/license_db` and `license_user`.
 - HikariCP reuses up to five database connections. Flyway is enabled and will look
   for migrations on the classpath under `db/migration`. Hibernate’s `validate`
   mode checks mappings against the schema. With Open Session in View disabled,
