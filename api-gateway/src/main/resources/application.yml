@@ -1,0 +1,37 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: catalog-service
+              uri: ${CATALOG_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/tracks/**
+            - id: order-service
+              uri: ${ORDER_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/orders/**
+            - id: payment-service
+              uri: ${PAYMENT_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/payments/**
+            - id: license-service
+              uri: ${LICENSE_SERVICE_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/v1/licenses/**
+            - id: analytics-service
+              uri: ${ANALYTICS_SERVICE_URL:http://localhost:8085}
+              predicates:
+                - Path=/api/v1/analytics/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

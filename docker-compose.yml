@@ -1,59 +1,150 @@
 name: soundhub
 
+# Shared by the five services that use PostgreSQL and RabbitMQ.
+x-microservice: &microservice
+  restart: unless-stopped
+  networks: [soundhub-network]
+  depends_on:
+    postgres:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
+  healthcheck: &spring-health
+    test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:$${SERVER_PORT}/actuator/health"]
+    interval: 10s
+    timeout: 5s
+    retries: 6
+    start_period: 45s
+
+x-service-environment: &service-environment
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER}
+  RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS}
+  RABBITMQ_VHOST: ${RABBITMQ_DEFAULT_VHOST}
+  JAVA_TOOL_OPTIONS: "-Xmx256m -XX:ActiveProcessorCount=2"
+
 services:
   postgres:
     image: postgres:17-alpine
     container_name: soundhub-postgres
     restart: unless-stopped
-
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: postgres
-
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:?Set ORDER_DB_PASSWORD in .env}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?Set PAYMENT_DB_PASSWORD in .env}
+      LICENSE_DB_PASSWORD: ${LICENSE_DB_PASSWORD:?Set LICENSE_DB_PASSWORD in .env}
+      ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD:?Set ANALYTICS_DB_PASSWORD in .env}
     ports:
-      - "127.0.0.1:5432:5432"
-
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-
+      - ./infrastructure/postgres/01-create-databases.sql:/docker-entrypoint-initdb.d/01-create-databases.sql:ro,Z
     networks:
       - soundhub-network
-
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d postgres"]
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 10s
       timeout: 5s
       retries: 5
-  
-  #Rabbit mq service:
+      start_period: 30s
+
   rabbitmq:
     image: rabbitmq:4-management-alpine
     container_name: soundhub-rabbitmq
     hostname: rabbitmq
     restart: unless-stopped
-
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
-      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_DEFAULT_VHOST}
-
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_DEFAULT_VHOST:?Set RABBITMQ_DEFAULT_VHOST in .env}
     ports:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"
-
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
-
     networks:
       - soundhub-network
-
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 30s
+
+  catalog-service:
+    <<: *microservice
+    build: ./services/catalog-service
+    environment:
+      <<: *service-environment
+      SERVER_PORT: 8081
+      CATALOG_DB_URL: jdbc:postgresql://postgres:5432/catalog_db
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD}
+
+  order-service:
+    <<: *microservice
+    build: ./services/order-service
+    environment:
+      <<: *service-environment
+      SERVER_PORT: 8082
+      ORDER_DB_URL: jdbc:postgresql://postgres:5432/order_db
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD}
+
+  payment-service:
+    <<: *microservice
+    build: ./services/payment-service
+    environment:
+      <<: *service-environment
+      SERVER_PORT: 8083
+      PAYMENT_DB_URL: jdbc:postgresql://postgres:5432/payment_db
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD}
+
+  license-service:
+    <<: *microservice
+    build: ./services/license-service
+    environment:
+      <<: *service-environment
+      SERVER_PORT: 8084
+      LICENSE_DB_URL: jdbc:postgresql://postgres:5432/license_db
+      LICENSE_DB_PASSWORD: ${LICENSE_DB_PASSWORD}
+
+  analytics-service:
+    <<: *microservice
+    build: ./services/analytics-service
+    environment:
+      <<: *service-environment
+      SERVER_PORT: 8085
+      ANALYTICS_DB_URL: jdbc:postgresql://postgres:5432/analytics_db
+      ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD}
+
+  api-gateway:
+    build: ./api-gateway
+    restart: unless-stopped
+    networks: [soundhub-network]
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8090}:8080"
+    environment:
+      SERVER_PORT: 8080
+      JAVA_TOOL_OPTIONS: "-Xmx256m -XX:ActiveProcessorCount=2"
+      CATALOG_SERVICE_URL: http://catalog-service:8081
+      ORDER_SERVICE_URL: http://order-service:8082
+      PAYMENT_SERVICE_URL: http://payment-service:8083
+      LICENSE_SERVICE_URL: http://license-service:8084
+      ANALYTICS_SERVICE_URL: http://analytics-service:8085
+    depends_on:
+      catalog-service:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+      license-service:
+        condition: service_healthy
+      analytics-service:
+        condition: service_healthy
+    healthcheck: *spring-health
 
 volumes:
   postgres_data:
