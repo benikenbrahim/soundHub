@@ -1,6 +1,9 @@
 package com.soundhub.order;
 
 import com.jayway.jsonpath.JsonPath;
+import com.soundhub.messaging.PaymentCodec;
+import com.soundhub.messaging.PaymentMessage;
+import com.soundhub.order.infrastructure.adapter.in.messaging.PaymentResultListener;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -27,7 +30,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -36,7 +41,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.url=jdbc:h2:mem:order_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
-        "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration",
+        "spring.rabbitmq.listener.simple.auto-startup=false",
+        "spring.rabbitmq.dynamic=false",
+        "outbox.enabled=false",
         "catalog.connect-timeout=500ms",
         "catalog.read-timeout=500ms"
 })
@@ -53,6 +60,12 @@ class OrderIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private PaymentResultListener listener;
+
+    @Autowired
+    private PaymentCodec codec;
 
     @DynamicPropertySource
     static void startCatalog(DynamicPropertyRegistry registry) throws IOException {
@@ -87,6 +100,60 @@ class OrderIntegrationTest {
         assertThat(jdbc.queryForObject(
                 "SELECT track_id FROM orders WHERE id = ? AND status = 'ACCEPTED'", UUID.class, orderId))
                 .isEqualTo(trackId);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true,PAID", "false,PAYMENT_FAILED"})
+    void appliesPaymentResultOnce(boolean approved, String expected) throws Exception {
+        PaymentMessage request = createPaymentRequest();
+        PaymentMessage result = request.result(UUID.randomUUID(), approved ? null : "Declined");
+        deliver(result);
+        deliver(result);
+        mvc.perform(get("/api/v1/orders/{id}", request.orderId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(expected));
+    }
+
+    @Test
+    void rejectsResultForADifferentRequestOnTheSameOrder() throws Exception {
+        PaymentMessage request = createPaymentRequest();
+        PaymentMessage other = PaymentMessage.request(request.orderId(), request.trackId());
+        assertThatThrownBy(() -> deliver(other.result(UUID.randomUUID(), null)))
+                .hasRootCauseInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Payment result does not match an accepted order");
+        assertThat(jdbc.queryForObject("SELECT status FROM orders", String.class)).isEqualTo("ACCEPTED");
+    }
+
+    @Test
+    void aConflictingResultCannotReverseAPaidOrder() throws Exception {
+        PaymentMessage request = createPaymentRequest();
+        UUID paymentId = UUID.randomUUID();
+        deliver(request.result(paymentId, null));
+        assertThatThrownBy(() -> deliver(request.result(paymentId, "Declined")))
+                .hasRootCauseInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Payment result does not match an accepted order");
+        assertThat(jdbc.queryForObject("SELECT status FROM orders", String.class)).isEqualTo("PAID");
+    }
+
+    private PaymentMessage createPaymentRequest() throws Exception {
+        catalogReplies(200, track("PUBLISHED", "PREMIUM"));
+        String body = orderTrack().andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        UUID orderId = UUID.fromString(JsonPath.read(body, "$.id"));
+        byte[] json = jdbc.queryForObject("""
+                SELECT payload FROM payment_outbox WHERE correlation_id = ? AND published_at IS NULL
+                """, String.class, orderId).getBytes(StandardCharsets.UTF_8);
+        PaymentMessage request = codec.read(json);
+        assertThat(request.type()).isEqualTo(PaymentMessage.REQUESTED);
+        assertThat(request.trackId()).isEqualTo(trackId);
+        assertThat(request.orderId()).isEqualTo(orderId);
+        return request;
+    }
+
+    private void deliver(PaymentMessage result) {
+        var message = codec.toAmqp(result, codec.encode(result));
+        message.getMessageProperties().setReceivedRoutingKey(codec.routingKey(result));
+        listener.receive(message);
     }
 
     @ParameterizedTest
@@ -174,5 +241,6 @@ class OrderIntegrationTest {
 
     private void assertNoOrders() {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM orders", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM payment_outbox", Integer.class)).isZero();
     }
 }

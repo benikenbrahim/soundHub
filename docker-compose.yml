@@ -85,7 +85,9 @@ services:
 
   order-service:
     <<: *microservice
-    build: ./services/order-service
+    build:
+      context: ./services
+      dockerfile: order-service/Dockerfile
     depends_on:
       <<: *service-dependencies
       catalog-service:
@@ -101,10 +103,13 @@ services:
 
   payment-service:
     <<: *microservice
-    build: ./services/payment-service
+    build:
+      context: ./services
+      dockerfile: payment-service/Dockerfile
     environment:
       <<: *service-environment
       SERVER_PORT: 8083
+      PAYMENT_SIMULATE_FAILURE: ${PAYMENT_SIMULATE_FAILURE:-false}
       PAYMENT_DB_URL: jdbc:postgresql://postgres:5432/payment_db
       PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD}
 

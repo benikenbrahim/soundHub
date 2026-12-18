@@ -3,8 +3,9 @@
 `POST /api/v1/orders` accepts one track ID. Order asks Catalog for the current
 track and accepts a purchase only when the track is **PUBLISHED** and
 **PREMIUM**. Free tracks don't need a purchase. A successful request saves
-one order in `order_db`. It does not charge a payment, issue a license or
-publish a message.
+one order and a `PaymentRequested` command together in `order_db`.
+[Payment Service](../payment-service/README.md) processes the command
+asynchronously through RabbitMQ using a simulated payment processor.
 
 ## Try it through Docker Compose
 
@@ -32,6 +33,19 @@ curl -i -H 'Content-Type: application/json' \
 A successful response returns HTTP 201 with `id`, `trackId`, `status` set to
 `ACCEPTED`, and `createdAt`. Each successful POST creates a separate order.
 Catalog is checked on every request. Later track edits do not change existing orders.
+
+Use the order ID to check the payment result.
+
+```bash
+order_id=REPLACE_WITH_THE_ORDER_UUID
+curl -fsS "$base/orders/$order_id"
+```
+
+`GET /api/v1/orders/{id}` returns the current order or HTTP 404 for an unknown ID.
+New orders stay `ACCEPTED` until a matching event changes the status to
+`PAID` or `PAYMENT_FAILED`. Older orders without a payment request remain unchanged.
+
+### Order creation errors
 
 | HTTP status | Meaning |
 | --- | --- |

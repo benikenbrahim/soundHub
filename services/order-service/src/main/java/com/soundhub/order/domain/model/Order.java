@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public record Order(UUID id, UUID trackId, Status status, Instant createdAt) {
 
-    public enum Status { ACCEPTED }
+    public enum Status { ACCEPTED, PAID, PAYMENT_FAILED }
 
     public static Order accept(CatalogTrack track) {
         if (track.status() != CatalogTrack.Status.PUBLISHED) {
