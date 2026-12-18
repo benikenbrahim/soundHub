@@ -1,0 +1,14 @@
+/home/brahim/soundhub/services/catalog-service/src/main/java/com/soundhub/catalog/CatalogServiceApplication.java
+/home/brahim/soundhub/services/catalog-service/src/main/java/com/soundhub/catalog/application/port/in/CreateTrackUseCase.java
+/home/brahim/soundhub/services/catalog-service/src/main/java/com/soundhub/catalog/application/port/out/TrackRepository.java
+/home/brahim/soundhub/services/catalog-service/src/main/java/com/soundhub/catalog/application/service/CreateTrackService.java
+/home/brahim/soundhub/services/catalog-service/src/main/java/com/soundhub/catalog/domain/exception/InvalidTrackTitleException.java
+/home/brahim/soundhub/services/catalog-service/src/main/java/com/soundhub/catalog/domain/model/Track.java
+/home/brahim/soundhub/services/catalog-service/src/main/java/com/soundhub/catalog/domain/model/TrackStatus.java
+/home/brahim/soundhub/services/catalog-service/src/main/java/com/soundhub/catalog/infrastructure/adapter/in/web/CreateTrackRequest.java
+/home/brahim/soundhub/services/catalog-service/src/main/java/com/soundhub/catalog/infrastructure/adapter/in/web/TrackController.java
+/home/brahim/soundhub/services/catalog-service/src/main/java/com/soundhub/catalog/infrastructure/adapter/in/web/TrackResponse.java
+/home/brahim/soundhub/services/catalog-service/src/main/java/com/soundhub/catalog/infrastructure/adapter/out/persistence/JpaTrackRepositoryAdapter.java
+/home/brahim/soundhub/services/catalog-service/src/main/java/com/soundhub/catalog/infrastructure/adapter/out/persistence/SpringDataTrackRepository.java
+/home/brahim/soundhub/services/catalog-service/src/main/java/com/soundhub/catalog/infrastructure/adapter/out/persistence/TrackJpaEntity.java
+/home/brahim/soundhub/services/catalog-service/src/main/java/com/soundhub/catalog/infrastructure/config/TrackConfiguration.java

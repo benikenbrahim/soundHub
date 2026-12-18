@@ -1,0 +1,3 @@
+/home/brahim/soundhub/services/catalog-service/src/test/java/com/soundhub/catalog/application/service/CreateTrackServiceTest.java
+/home/brahim/soundhub/services/catalog-service/src/test/java/com/soundhub/catalog/domain/model/TrackTest.java
+/home/brahim/soundhub/services/catalog-service/src/test/java/com/soundhub/catalog/infrastructure/adapter/in/web/TrackControllerTest.java
