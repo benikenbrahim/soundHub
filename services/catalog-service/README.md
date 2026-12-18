@@ -1,93 +1,93 @@
 # Catalog Service
 
-Catalog will manage SoundHub's music metadata. Its first use case creates a draft
-track through `POST /api/v1/tracks`.
+Catalog manages track metadata. The API is open for local development. Anyone
+who knows a track ID can read that track, including drafts and archived tracks.
 
-**This endpoint is temporary and intended for local development. It is
-unauthenticated. Secure it before production use.**
+## Try it through the gateway
 
-## Hexagonal Architecture in this service
+From the repository root, follow the [backend setup](../../README.md#run-the-backend-locally)
+to prepare `.env`. Then start Docker Compose and create a draft.
 
-The domain owns business rules. The application coordinates what happens during
-a use case. Ports are Java interfaces that define how the application is called
-and what it needs from the outside. Adapters connect those interfaces to real
-technologies, such as HTTP and PostgreSQL.
-
-```text
-com.soundhub.catalog
-├── domain
-│   ├── model
-│   └── exception
-├── application
-│   ├── port
-│   │   ├── in
-│   │   └── out
-│   └── service
-└── infrastructure
-    ├── adapter
-    │   ├── in/web
-    │   └── out/persistence
-    └── config
+```bash
+docker compose up -d --build --wait
+tracks=http://127.0.0.1:8090/api/v1/tracks
+curl -i -H 'Content-Type: application/json' -d '{"title":"Night Session"}' "$tracks"
 ```
 
-Source code dependencies point inward. Infrastructure imports application ports
-and domain types. Application code uses its ports and domain types. The domain
-uses only the Java standard library. At runtime the application calls the
-persistence adapter through the outbound port, which is owned by the application.
-That interface lets a unit test swap PostgreSQL for a fake repository.
+Copy the returned `id` into the next command. The example adds the remaining
+metadata, publishes the track, then finds it in the published catalog.
 
-## What each class does
+```bash
+id=REPLACE_WITH_THE_RETURNED_UUID
+curl -i -X PUT "$tracks/$id" -H 'Content-Type: application/json' \
+  -d '{"title":"Night Session","artist":"Mia Evans","genre":"Jazz","description":"Live recording","classification":"PREMIUM"}'
+curl -i -X POST "$tracks/$id/publish"
+curl -i "$tracks?q=night&genre=jazz&classification=PREMIUM"
+```
 
-| Class | Responsibility |
-| --- | --- |
-| `Track` | Owns the track data and title rules. The draft factory assigns a UUID, creation time, and `DRAFT` status. |
-| `TrackStatus` | Defines the track's supported status, currently `DRAFT`. |
-| `InvalidTrackTitleException` | Signals that a title failed a domain rule. |
-| `CreateTrackUseCase` | Inbound port that exposes draft track creation. |
-| `TrackRepository` | Outbound port that describes the save operation the use case needs. |
-| `CreateTrackService` | Creates a draft through the domain factory, saves it through the outbound port, and returns it. |
-| `TrackController` | Accepts the POST and turns the result into HTTP `201` or title errors into HTTP `400`. |
-| `CreateTrackRequest` | Reads the JSON title as text so numeric and boolean values cannot become titles. |
-| `TrackResponse` | Copies the track fields into the HTTP response body. |
-| `TrackJpaEntity` | Describes how JPA stores the fields in the `tracks` table. |
-| `SpringDataTrackRepository` | Extends `JpaRepository` so Spring Data supplies the database operations. |
-| `JpaTrackRepositoryAdapter` | Implements the outbound port by mapping a domain track to a JPA entity and saving it. |
-| `TrackConfiguration` | Registers the plain Java application service as a Spring bean and supplies its repository. |
-| `TrackTest` | Tests the draft factory and title rules with JUnit. |
-| `CreateTrackServiceTest` | Checks the use case with an in-memory fake repository. |
-| `TrackControllerTest` | Exercises JSON input and HTTP responses using Spring MVC and a mocked outbound port. |
+## Endpoints
 
-## From HTTP to PostgreSQL
+All paths below start with `/api/v1/tracks`. The gateway preserves the path and
+query string when it calls Catalog on Docker port `8081`.
 
-1. Spring MVC reads the JSON request into `CreateTrackRequest` and routes it to `TrackController`.
-2. The controller passes the title to `CreateTrackUseCase`. Its implementation asks `Track` to validate the title and create a draft. Titles must contain text and may have up to 200 characters.
-3. The service calls `TrackRepository.save`. The JPA adapter copies the fields into `TrackJpaEntity`, and Spring Data writes the row to PostgreSQL.
-4. After the save succeeds, the controller maps the draft to `TrackResponse` and sends HTTP `201 Created`. An invalid title produces HTTP `400 Bad Request` before any save.
+| Method | Path | Result |
+| --- | --- | --- |
+| POST | `/api/v1/tracks` | Create a `DRAFT` and return HTTP 201. |
+| GET | `/api/v1/tracks/{id}` | Retrieve a track in any state. |
+| PUT | `/api/v1/tracks/{id}` | Replace the metadata of a draft or published track. |
+| POST | `/api/v1/tracks/{id}/publish` | Move a draft with an artist and genre to `PUBLISHED`. |
+| POST | `/api/v1/tracks/{id}/unpublish` | Move a published track back to `DRAFT`. |
+| POST | `/api/v1/tracks/{id}/archive` | Move a draft or published track to `ARCHIVED`. This is final. |
+| GET | `/api/v1/tracks` | Return a JSON array of published tracks, newest first. |
 
-Spring supplies dependencies through constructors. The controller receives a
-`CreateTrackUseCase`. The `@Bean` method in `TrackConfiguration` constructs
-`CreateTrackService` with the `TrackRepository` implementation. The
-`@Repository` adapter receives the Spring Data repository that Spring creates.
-The domain and application classes can be constructed directly in tests.
+Only send metadata in POST and PUT bodies. The server assigns the ID, creation
+time and status. A title is required and can contain up to 200 characters.
+Artist, genre and description are optional for drafts and have limits of 200,
+100 and 2,000 characters respectively. Supplied text must be nonblank.
+Classification accepts `FREE` or `PREMIUM`. **PUT replaces the full metadata.**
+Omitted optional text fields are cleared and an omitted classification defaults
+to `FREE`. A published track must keep its artist and genre.
 
-Flyway runs `src/main/resources/db/migration/V1__create_tracks_table.sql` on
-startup to create the table. Hibernate's `ddl-auto: validate` checks that the
-entity mapping matches the database schema.
+Search accepts the following optional parameters. All filters apply together.
 
-## Build, test, and run
+- `q` matches part of the title or artist, ignoring case. The characters `%`
+  and `_` are treated literally.
+- `artist`, `genre` and `classification` match the whole value, ignoring case.
+- `page` starts at 0. `size` defaults to 20 and can range from 1 to 100.
 
-With JDK 21 selected, run from the repository root.
+Invalid input returns HTTP 400. An unknown ID returns 404. Invalid state
+transitions, edits to archived tracks and concurrent write conflicts return 409.
+
+## How the code fits together
+
+1. `TrackController` converts HTTP requests into calls to the inbound ports
+   `ManageTracksUseCase` and `QueryTracksUseCase`.
+2. `TrackService` coordinates those calls. The plain Java domain types
+   `Track` and `TrackMetadata` enforce the lifecycle and metadata rules.
+3. `TrackRepository` is the outbound port. `JpaTrackRepositoryAdapter` maps
+   tracks to JPA entities. Spring Data applies the published-only filter,
+   sorting and pagination in the database.
+4. Flyway migration V2 extends the original table. Existing tracks retain
+   their IDs, titles, statuses and creation times, with a default classification
+   of `FREE`. JPA uses the version column to detect overlapping writes.
+
+## Test and run with Java 21
+
+From the repository root, set `JAVA_HOME` to JDK 21 and run the Maven wrapper.
 
 ```bash
 cd services/catalog-service
-./mvnw test
-./mvnw verify
+./mvnw clean verify
 ```
 
-These tests use a fake or mocked repository where needed and can run without
-PostgreSQL or RabbitMQ. To run the packaged service on port `8081`, make sure
-the existing Compose dependencies are reachable, then load the repository's
-trusted, Bash-compatible `.env` from the Catalog service directory.
+The integration tests use Spring MVC, Flyway, JPA and an isolated in-memory H2
+database in PostgreSQL compatibility mode. They roll back after each test.
+No running PostgreSQL or RabbitMQ instance is needed for the Maven tests.
+
+To run the packaged application directly with the Dockerized PostgreSQL and
+RabbitMQ dependencies, use the following from `services/catalog-service` with
+a trusted, Bash-compatible root `.env`. The direct API uses port `8081`.
+The Docker gateway continues to route to the Dockerized Catalog instance.
 
 ```bash
 set +x
@@ -98,15 +98,4 @@ export RABBITMQ_USER="$RABBITMQ_DEFAULT_USER"
 export RABBITMQ_PASSWORD="$RABBITMQ_DEFAULT_PASS"
 export RABBITMQ_VHOST="${RABBITMQ_DEFAULT_VHOST:-soundhub}"
 java -jar target/catalog-service-0.0.1-SNAPSHOT.jar
-```
-
-From another terminal, check health and try creating a draft. The final request
-shows the error response for a blank title.
-
-```bash
-curl -fsS http://localhost:8081/actuator/health
-curl -i -H 'Content-Type: application/json' \
-  -d '{"title":"Night Session"}' http://localhost:8081/api/v1/tracks
-curl -i -H 'Content-Type: application/json' \
-  -d '{"title":"   "}' http://localhost:8081/api/v1/tracks
 ```

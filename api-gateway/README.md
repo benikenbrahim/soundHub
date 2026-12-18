@@ -18,8 +18,9 @@ for example `export CATALOG_SERVICE_URL=http://catalog-service:8081`.
 | `/api/v1/licenses` | `LICENSE_SERVICE_URL` | `http://localhost:8084` |
 | `/api/v1/analytics` | `ANALYTICS_SERVICE_URL` | `http://localhost:8085` |
 
-Catalog implements `POST /api/v1/tracks`. The other four paths are reserved
-for services that have no business endpoints yet.
+The [Catalog endpoints](../services/catalog-service/README.md#endpoints) handle
+track metadata, publishing, archiving and search. The other four paths are
+reserved for services that have no business endpoints yet.
 
 ## Run locally
 
@@ -32,7 +33,7 @@ cd api-gateway
 java -jar target/api-gateway-0.0.1-SNAPSHOT.jar
 ```
 
-Start [Catalog Service](../services/catalog-service/README.md#build-test-and-run)
+Start [Catalog Service](../services/catalog-service/README.md#test-and-run-with-java-21)
 before creating a track. The Actuator health check covers the gateway itself
 and works independently of Catalog.
 

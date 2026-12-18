@@ -12,9 +12,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -31,6 +33,8 @@ class TrackControllerTest {
 
     @Test
     void returnsCreatedWithTheDraftTrack() throws Exception {
+        when(trackRepository.save(any())).thenAnswer(call -> call.getArgument(0));
+
         mockMvc.perform(post("/api/v1/tracks")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -39,10 +43,27 @@ class TrackControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNotEmpty())
                 .andExpect(jsonPath("$.title").value("Night Session"))
+                .andExpect(jsonPath("$.classification").value("FREE"))
                 .andExpect(jsonPath("$.status").value("DRAFT"))
                 .andExpect(jsonPath("$.createdAt").isNotEmpty());
 
         verify(trackRepository).save(argThat(track -> track.title().equals("Night Session")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"title\":\"Song\",\"artist\":false}",
+            "{\"title\":\"Song\",\"genre\":123}",
+            "{\"title\":\"Song\",\"description\":[]}",
+            "{\"title\":\"Song\",\"classification\":0}",
+            "{\"title\":\"Song\",\"classification\":\"OTHER\"}",
+            "{\"title\":\"Song\",\"status\":\"PUBLISHED\"}"
+    })
+    void rejectsInvalidTypesAndClientProvidedStatus(String body) throws Exception {
+        mockMvc.perform(post("/api/v1/tracks").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(trackRepository);
     }
 
     @ParameterizedTest
