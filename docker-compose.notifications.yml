@@ -1,0 +1,11 @@
+# Optional for real Firestore when Order Service needs file-based Google credentials.
+services:
+  order-service:
+    environment:
+      NOTIFICATIONS_ENABLED: "true"
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/notification_adc
+    secrets:
+      - notification_adc
+secrets:
+  notification_adc:
+    file: ${NOTIFICATION_CREDENTIALS_FILE:?Supply a private Google credentials file outside the repository}

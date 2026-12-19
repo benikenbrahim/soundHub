@@ -16,7 +16,7 @@ public class OrderServiceApplication {
             try (var context = SpringApplication.run(OrderServiceApplication.class,
                     "--spring.main.web-application-type=none",
                     "--spring.rabbitmq.listener.simple.auto-startup=false",
-                    "--spring.rabbitmq.dynamic=false", "--outbox.enabled=false")) {
+                    "--spring.rabbitmq.dynamic=false", "--outbox.enabled=false", "--notifications.enabled=false")) {
                 int count = context.getBean(OrderProjectionRebuilder.class).rebuild();
                 System.out.println("Rebuilt order projections: " + count);
             }

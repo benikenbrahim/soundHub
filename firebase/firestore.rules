@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Only the trusted bridge and Cloud Function use the private event collection.
+    match /purchaseEvents/{messageId} {
+      allow read, write: if false;
+    }
+
+    match /profiles/{uid} {
+      function validProfile(data) {
+        return data.displayName is string
+          && data.displayName.size() <= 80
+          && data.displayName.matches('.*[^\\s].*')
+          && data.get('bio', '') is string
+          && data.get('bio', '').size() <= 500;
+      }
+
+      allow get: if isOwner(uid);
+      allow create: if isOwner(uid) && validProfile(request.resource.data)
+        && request.resource.data.keys().hasOnly(['displayName', 'bio']);
+      allow update: if isOwner(uid) && validProfile(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'bio']);
+
+      match /notifications/{notificationId} {
+        allow get, list: if isOwner(uid);
+        allow update: if isOwner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+          && request.resource.data.read is bool;
+      }
+    }
+  }
+}

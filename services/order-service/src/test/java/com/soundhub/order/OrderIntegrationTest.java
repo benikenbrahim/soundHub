@@ -187,6 +187,7 @@ class OrderIntegrationTest {
         deliver(request.result(UUID.randomUUID(), null));
         assertThat(orderStatus()).isEqualTo("CANCELLING");
         assertThat(compensations()).containsExactly("REVOKE_LICENSE", "REFUND_PAYMENT", "RELEASE_ORDER_RESERVATION");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox", Integer.class)).isZero();
     }
 
     @Test
@@ -358,6 +359,8 @@ class OrderIntegrationTest {
         deliver(issued);
         deliver(payment);
         deliver(issued);
+        assertThat(jdbc.queryForList("SELECT message_id FROM notification_outbox", UUID.class))
+                .containsExactly(issued.messageId());
 
         mvc.perform(get("/api/v1/orders/{id}", payment.orderId()))
                 .andExpect(status().isOk())
@@ -367,6 +370,27 @@ class OrderIntegrationTest {
                 .containsExactly("ORDER_RESERVED", "PAYMENT_SUCCEEDED", "LICENSE_ISSUED");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM payment_outbox", Integer.class)).isEqualTo(2);
         assertThat(compensations()).isEmpty();
+    }
+
+    @Test
+    void failedFirestoreDeliveryIsRetriedWithTheSameBuyerAndIdentifiers() throws Exception {
+        var failure = createPaymentRequest().result(UUID.randomUUID(), "Declined");
+        deliver(failure);
+        deliver(failure);
+        var attempts = new java.util.ArrayList<UUID>();
+        var relay = new com.soundhub.order.infrastructure.adapter.out.persistence.NotificationRelay(
+                jdbc, codec, (message, uid) -> {
+                    assertThat(uid).isEqualTo("test-owner");
+                    assertThat(message.correlationId()).isEqualTo(failure.orderId());
+                    attempts.add(message.messageId());
+                    if (attempts.size() == 1) throw new java.io.IOException("offline");
+                });
+        relay.deliver();
+        assertThat(jdbc.queryForObject("SELECT attempts FROM notification_outbox", Integer.class)).isOne();
+        jdbc.update("UPDATE notification_outbox SET next_attempt_at=CURRENT_TIMESTAMP");
+        relay.deliver();
+        relay.deliver();
+        assertThat(attempts).containsExactly(failure.messageId(), failure.messageId());
     }
 
     @Test

@@ -10,3 +10,5 @@ node_modules/
 firebase/credentials/
 google-credentials.json
 application_default_credentials.json
+firebase/functions/lib/
+order-notifications.json

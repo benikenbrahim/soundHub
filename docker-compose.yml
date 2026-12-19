@@ -102,6 +102,9 @@ services:
     environment:
       <<: *service-environment
       SERVER_PORT: 8082
+      NOTIFICATIONS_ENABLED: ${NOTIFICATIONS_ENABLED:-false}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-sound-hub-4436a}
+      FIRESTORE_EMULATOR_HOST: ${FIRESTORE_EMULATOR_HOST:-}
       SOUNDHUB_INTERNAL_TOKEN: ${SOUNDHUB_INTERNAL_TOKEN:?Set a random internal token in .env}
       RESERVATION_TIMEOUT: ${RESERVATION_TIMEOUT:-15m}
       ORDER_DB_URL: jdbc:postgresql://postgres:5432/order_db

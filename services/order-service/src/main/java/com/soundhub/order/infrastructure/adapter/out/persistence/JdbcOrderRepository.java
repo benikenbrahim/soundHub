@@ -82,6 +82,17 @@ public class JdbcOrderRepository implements OrderRepository, PurchaseStore {
     @Transactional(propagation = Propagation.MANDATORY)
     public void append(PurchaseSaga saga, SagaEvent event, LicenseMessage nextCommand) {
         insertEvent(saga.version(), event, nextCommand == null ? null : nextCommand.messageId());
+        // Keep the RabbitMQ inbox message until Firestore accepts it. Late licenses
+        // issued during cancellation will be revoked and must not announce a purchase.
+        boolean notify = switch (event.type()) {
+            case PAYMENT_FAILED, PAYMENT_REFUNDED -> true;
+            case LICENSE_ISSUED -> saga.status() == Order.Status.COMPLETED;
+            default -> false;
+        };
+        if (notify && saga.ownerUid() != null) {
+            jdbc.update("INSERT INTO notification_outbox (message_id, owner_uid) VALUES (?, ?)",
+                    event.eventId(), saga.ownerUid());
+        }
         switch (event.type()) {
             case LICENSE_REVOKED, PAYMENT_REFUNDED, RESERVATION_RELEASED -> {
                 String action = switch (event.type()) {

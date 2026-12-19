@@ -51,13 +51,17 @@ def prepare_users(folder):
     (folder / "firebase.json").write_text(json.dumps(config))
     output = folder / "tokens.json"
     env = dict(os.environ, FIREBASE_PROJECT_ID="demo-soundhub", TEST_TOKENS=str(output))
-    env.pop("FIREBASE_AUTH_EMULATOR_HOST", None)
-    subprocess.run(["firebase", "emulators:exec", "--only", "auth", "--project", "demo-soundhub",
-                    "--non-interactive", 'node "' + str(ROOT / "firebase/test-users.mjs") + '"'],
-                   cwd=folder, env=env, check=True)
+    if os.environ.get("FIREBASE_EMULATOR_HUB") and env.get("FIREBASE_AUTH_EMULATOR_HOST"):
+        subprocess.run(["node", ROOT / "firebase/test-users.mjs"], cwd=folder, env=env, check=True)
+        os.environ["TEST_AUTH_HOST"] = env["FIREBASE_AUTH_EMULATOR_HOST"]
+    else:
+        env.pop("FIREBASE_AUTH_EMULATOR_HOST", None)
+        subprocess.run(["firebase", "emulators:exec", "--only", "auth", "--project", "demo-soundhub",
+                        "--non-interactive", 'node "' + str(ROOT / "firebase/test-users.mjs") + '"'],
+                       cwd=folder, env=env, check=True)
+        os.environ["TEST_AUTH_HOST"] = f"127.0.0.1:{port}"
     TOKENS.update(json.loads(output.read_text()))
     output.unlink()
-    os.environ["TEST_AUTH_HOST"] = f"127.0.0.1:{port}"
 
 
 def headers(user):
