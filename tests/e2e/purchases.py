@@ -120,9 +120,9 @@ def replay(base, ids):
     effects = side_effects()
 
     # Only this disposable database is modified. Keep reservation facts and event history intact.
-    sql("order", """UPDATE orders SET status='PAYMENT_FAILED', payment_id=NULL,
+    sql("order", """UPDATE orders SET status='PAYMENT_FAILED', payment_id=NULL, owner_uid=NULL,
                     payment_request_id=NULL, payment_event_id=NULL, license_id=NULL""")
-    assert read(base, ids[0])["status"] == "PAYMENT_FAILED"
+    assert sql("order", "SELECT count(owner_uid) FROM orders") == "0"
     for attempt in range(2):
         log = compose("run", "--rm", "--no-deps", "-T", "order-service", "--rebuild-orders")
         assert f"Rebuilt order projections: {len(ids)}" in log, log[-500:]

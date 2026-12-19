@@ -12,6 +12,7 @@
     "correlationId": { "$ref": "#/$defs/uuid", "description": "Equal to orderId" },
     "occurredAt": { "type": "string", "format": "date-time" },
     "orderId": { "$ref": "#/$defs/uuid" },
+    "ownerUid": { "type": "string", "pattern": "^[!-~]{1,128}$", "description": "Verified Firebase UID. Absent on legacy messages." },
     "trackId": { "$ref": "#/$defs/uuid" },
     "paymentId": { "$ref": "#/$defs/uuid" }
   },

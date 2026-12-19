@@ -36,14 +36,18 @@ public class PurchaseService implements PurchaseUseCase {
         UUID licenseId = result instanceof LicenseMessage license ? license.licenseId()
                 : result instanceof CompensationMessage confirmation ? confirmation.licenseId() : null;
         SagaEvent event = new SagaEvent(type, result.messageId(), result.orderId(), result.trackId(),
-                result.requestId(), result.paymentId(), licenseId, result.failureReason());
+                result.requestId(), result.paymentId(), licenseId, result.failureReason(),
+                result instanceof LicenseMessage license ? license.ownerUid() : null);
 
         PurchaseSaga saga = orders.loadForUpdate(result.orderId());
+        if (result instanceof LicenseMessage && !java.util.Objects.equals(event.ownerUid(), saga.ownerUid())) {
+            throw new IllegalArgumentException("License result does not match order owner");
+        }
         if (orders.expired(result.orderId())) {
             requestCancellation(saga, true);
         }
         LicenseMessage next = type == SagaEvent.Type.PAYMENT_SUCCEEDED && !saga.stopping()
-                ? LicenseMessage.request(result.orderId(), result.trackId(), result.paymentId()) : null;
+                ? LicenseMessage.request(result.orderId(), result.trackId(), result.paymentId(), saga.ownerUid()) : null;
         if (saga.apply(event, next == null ? null : next.messageId())) {
             orders.append(saga, event, next);
         }

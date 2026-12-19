@@ -32,14 +32,14 @@ public class JdbcOrderRepository implements OrderRepository, PurchaseStore {
 
     @Override
     @Transactional
-    public void save(Order order) {
+    public void save(Order order, String ownerUid) {
         PaymentMessage request = PaymentMessage.request(order.id(), order.trackId());
         jdbc.update("""
-                INSERT INTO orders (id, track_id, status, created_at, payment_request_id, expires_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO orders (id, track_id, status, created_at, payment_request_id, expires_at, owner_uid)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """, order.id(), order.trackId(), order.status().name(), Timestamp.from(order.createdAt()),
-                request.messageId(), Timestamp.from(order.createdAt().plus(timeout)));
-        insertEvent(1, SagaEvent.reserved(order), request.messageId());
+                request.messageId(), Timestamp.from(order.createdAt().plus(timeout)), ownerUid);
+        insertEvent(1, SagaEvent.reserved(order, ownerUid), request.messageId());
         outbox.enqueue(request);
     }
 
@@ -69,7 +69,7 @@ public class JdbcOrderRepository implements OrderRepository, PurchaseStore {
             SagaEvent event = new SagaEvent(SagaEvent.Type.valueOf(rs.getString("event_type")),
                     rs.getObject("event_id", UUID.class), orderId, rs.getObject("track_id", UUID.class),
                     rs.getObject("request_id", UUID.class), rs.getObject("payment_id", UUID.class),
-                    rs.getObject("license_id", UUID.class), rs.getString("failure_reason"));
+                    rs.getObject("license_id", UUID.class), rs.getString("failure_reason"), rs.getString("owner_uid"));
             saga.apply(event, rs.getObject("next_request_id", UUID.class));
             if (saga.version() != rs.getInt("sequence_no")) {
                 throw new IllegalStateException("Incomplete order history");
@@ -126,9 +126,9 @@ public class JdbcOrderRepository implements OrderRepository, PurchaseStore {
         jdbc.update("""
                 INSERT INTO order_saga_events
                 (order_id, sequence_no, event_id, event_type, track_id, request_id, payment_id,
-                 license_id, failure_reason, next_request_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 license_id, failure_reason, next_request_id, owner_uid)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, event.orderId(), sequence, event.eventId(), event.type().name(), event.trackId(),
-                event.requestId(), event.paymentId(), event.licenseId(), event.failureReason(), nextRequestId);
+                event.requestId(), event.paymentId(), event.licenseId(), event.failureReason(), nextRequestId, event.ownerUid());
     }
 }

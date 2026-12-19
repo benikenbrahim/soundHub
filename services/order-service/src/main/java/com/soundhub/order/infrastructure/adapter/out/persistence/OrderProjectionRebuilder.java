@@ -22,13 +22,14 @@ public class OrderProjectionRebuilder {
     public int rebuild() {
         var orders = jdbc.queryForList("SELECT DISTINCT order_id FROM order_saga_events ORDER BY order_id", UUID.class);
         for (UUID id : orders) {
-            var state = purchases.loadForUpdate(id).projection();
+            var saga = purchases.loadForUpdate(id);
+            var state = saga.projection();
             jdbc.update("""
                     UPDATE orders SET track_id = ?, status = ?, payment_request_id = ?,
-                        payment_id = ?, payment_event_id = ?, license_id = ?
+                        payment_id = ?, payment_event_id = ?, license_id = ?, owner_uid = COALESCE(?, owner_uid)
                     WHERE id = ?
                     """, state.trackId(), state.status().name(), state.paymentRequestId(),
-                    state.paymentId(), state.paymentEventId(), state.licenseId(), id);
+                    state.paymentId(), state.paymentEventId(), state.licenseId(), saga.ownerUid(), id);
         }
         return orders.size();
     }

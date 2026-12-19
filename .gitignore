@@ -8,3 +8,5 @@ node_modules/
 *firebase-adminsdk*.json
 *service-account*.json
 firebase/credentials/
+google-credentials.json
+application_default_credentials.json

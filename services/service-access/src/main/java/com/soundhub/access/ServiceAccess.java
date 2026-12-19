@@ -54,7 +54,8 @@ public class ServiceAccess implements WebMvcConfigurer, HandlerInterceptor {
         boolean read = request.getMethod().equals("GET");
         var variables = (Map<?, ?>) request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
         String id = variables == null ? null : (String) variables.get("id");
-        if ("ORDER_SERVICE".equals(role) && catalog && read && id != null) {
+        if ("ORDER_SERVICE".equals(role) && catalog && read && "/api/v1/tracks/{id}".equals(
+                request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE))) {
             return true;
         }
 

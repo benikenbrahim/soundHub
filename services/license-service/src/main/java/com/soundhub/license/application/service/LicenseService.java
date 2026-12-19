@@ -1,12 +1,13 @@
 package com.soundhub.license.application.service;
 
+import com.soundhub.license.application.port.in.CheckLicense;
 import com.soundhub.license.application.port.in.IssueLicense;
 import com.soundhub.license.application.port.out.LicenseStore;
 import com.soundhub.messaging.LicenseMessage;
 
 import java.util.UUID;
 
-public class LicenseService implements IssueLicense {
+public class LicenseService implements IssueLicense, CheckLicense {
 
     private final LicenseStore licenses;
     private final boolean simulateFailure;
@@ -14,6 +15,11 @@ public class LicenseService implements IssueLicense {
     public LicenseService(LicenseStore licenses, boolean simulateFailure) {
         this.licenses = licenses;
         this.simulateFailure = simulateFailure;
+    }
+
+    @Override
+    public boolean hasActiveLicense(UUID trackId, String uid) {
+        return uid != null && !uid.isBlank() && licenses.hasActiveLicense(trackId, uid);
     }
 
     @Override

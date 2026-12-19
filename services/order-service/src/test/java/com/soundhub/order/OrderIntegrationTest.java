@@ -403,11 +403,22 @@ class OrderIntegrationTest {
     }
 
     @Test
+    void rejectsLicenseForAnotherOwner() throws Exception {
+        var command = licenseRequest(createPaymentRequest().result(UUID.randomUUID(), null));
+        assertThat(command.ownerUid()).isEqualTo("test-owner");
+        var forged = new LicenseMessage(1, LicenseMessage.ISSUED, UUID.randomUUID(), command.orderId(),
+                command.occurredAt(), command.orderId(), command.trackId(), command.paymentId(), command.messageId(),
+                UUID.randomUUID(), null, "other");
+        assertThatThrownBy(() -> deliver(forged)).hasMessageContaining("order owner");
+        assertThat(orderStatus()).isEqualTo("PAID");
+    }
+
+    @Test
     void rejectsLicenseForAnotherPayment() throws Exception {
         LicenseMessage request = licenseRequest(createPaymentRequest().result(UUID.randomUUID(), null));
         LicenseMessage wrong = new LicenseMessage(1, LicenseMessage.ISSUED, UUID.randomUUID(), request.orderId(),
                 request.occurredAt(), request.orderId(), request.trackId(), UUID.randomUUID(), request.messageId(),
-                UUID.randomUUID(), null);
+                UUID.randomUUID(), null, request.ownerUid());
         assertThatThrownBy(() -> deliver(wrong)).hasMessageContaining("License result does not match");
         assertThat(orderStatus()).isEqualTo("PAID");
     }

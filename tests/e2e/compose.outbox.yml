@@ -17,6 +17,10 @@ services:
       CATALOG_SERVICE_URL: http://catalog-service:8081
       ORDER_SERVICE_URL: http://order-service:8082
   catalog-service:
+    environment:
+      FIREBASE_PROJECT_ID: demo-soundhub
+      FIREBASE_STORAGE_BUCKET: demo-soundhub.firebasestorage.app
+      FIREBASE_STORAGE_EMULATOR_HOST: "${TEST_STORAGE_HOST:-127.0.0.1:9199}"
     ports: ["127.0.0.1::8081"]
   order-service:
     ports: ["127.0.0.1::8082"]

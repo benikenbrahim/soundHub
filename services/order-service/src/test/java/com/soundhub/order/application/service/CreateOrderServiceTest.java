@@ -32,9 +32,9 @@ class CreateOrderServiceTest {
             assertEquals(trackId, id);
             assertTrue(saved.isEmpty());
             return Optional.of(new CatalogTrack(id, Status.PUBLISHED, Classification.PREMIUM));
-        }, saved::add);
+        }, (order, uid) -> saved.add(order));
 
-        Order order = service.createOrder(trackId);
+        Order order = service.createOrder(trackId, "buyer");
 
         assertEquals(List.of(order), saved);
         assertEquals(trackId, order.trackId());
@@ -47,17 +47,17 @@ class CreateOrderServiceTest {
     @CsvSource({"DRAFT, FREE", "DRAFT, PREMIUM", "PUBLISHED, FREE", "ARCHIVED, FREE", "ARCHIVED, PREMIUM"})
     void rejectsIneligibleTracks(Status status, Classification classification) {
         CreateOrderService service = new CreateOrderService(
-                id -> Optional.of(new CatalogTrack(id, status, classification)), saved::add);
+                id -> Optional.of(new CatalogTrack(id, status, classification)), (order, uid) -> saved.add(order));
 
-        assertThrows(TrackNotPurchasableException.class, () -> service.createOrder(trackId));
+        assertThrows(TrackNotPurchasableException.class, () -> service.createOrder(trackId, "buyer"));
         assertTrue(saved.isEmpty());
     }
 
     @Test
     void rejectsMissingTracks() {
-        CreateOrderService service = new CreateOrderService(id -> Optional.empty(), saved::add);
+        CreateOrderService service = new CreateOrderService(id -> Optional.empty(), (order, uid) -> saved.add(order));
 
-        assertThrows(TrackNotFoundException.class, () -> service.createOrder(trackId));
+        assertThrows(TrackNotFoundException.class, () -> service.createOrder(trackId, "buyer"));
         assertTrue(saved.isEmpty());
     }
 
@@ -66,10 +66,10 @@ class CreateOrderServiceTest {
     void failsWithoutSavingWhenCatalogCannotValidateTheTrack(CatalogAccessException.Reason reason) {
         CreateOrderService service = new CreateOrderService(id -> {
             throw new CatalogAccessException(reason, null);
-        }, saved::add);
+        }, (order, uid) -> saved.add(order));
 
         CatalogAccessException error = assertThrows(CatalogAccessException.class,
-                () -> service.createOrder(trackId));
+                () -> service.createOrder(trackId, "buyer"));
         assertEquals(reason, error.reason());
         assertTrue(saved.isEmpty());
     }

@@ -1,6 +1,5 @@
 package com.soundhub.license;
 
-import com.soundhub.license.application.port.in.IssueLicense;
 import com.soundhub.license.application.port.out.LicenseStore;
 import com.soundhub.license.application.service.LicenseService;
 import com.soundhub.messaging.PurchaseMessaging;
@@ -15,7 +14,7 @@ import org.springframework.context.annotation.Import;
 public class LicenseServiceApplication {
 
     @Bean
-    IssueLicense issueLicense(LicenseStore licenses, @Value("${license.simulate-failure}") boolean simulateFailure) {
+    LicenseService issueLicense(LicenseStore licenses, @Value("${license.simulate-failure}") boolean simulateFailure) {
         return new LicenseService(licenses, simulateFailure);
     }
 

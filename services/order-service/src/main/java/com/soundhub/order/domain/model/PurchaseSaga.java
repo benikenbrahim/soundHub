@@ -11,6 +11,12 @@ public class PurchaseSaga {
 
     private final Map<UUID, SagaEvent> history = new HashMap<>();
     private Order.Status status;
+    private String ownerUid;
+
+    public String ownerUid() {
+        return ownerUid;
+    }
+
     private UUID orderId;
     private UUID trackId;
     private UUID pendingRequestId;
@@ -52,6 +58,7 @@ public class PurchaseSaga {
                 if (status != null || nextRequestId == null) {
                     throw new IllegalArgumentException("Order must be reserved once before payment");
                 }
+                ownerUid = event.ownerUid();
                 orderId = event.orderId();
                 trackId = event.trackId();
                 paymentRequestId = nextRequestId;

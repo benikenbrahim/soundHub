@@ -19,11 +19,11 @@ public class CreateOrderService implements CreateOrderUseCase {
     }
 
     @Override
-    public Order createOrder(UUID trackId) {
+    public Order createOrder(UUID trackId, String ownerUid) {
         CatalogTrack track = catalog.findById(trackId)
                 .orElseThrow(() -> new TrackNotFoundException(trackId));
         Order order = Order.accept(track);
-        orders.save(order);
+        orders.save(order, ownerUid);
         return order;
     }
 }

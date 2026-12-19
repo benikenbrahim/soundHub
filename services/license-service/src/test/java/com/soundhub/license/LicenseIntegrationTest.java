@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
 @SpringBootTest(properties = {
+        "SOUNDHUB_INTERNAL_TOKEN=local-test-internal-token-00000000000",
         "spring.datasource.url=jdbc:h2:mem:licenses;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
@@ -39,7 +40,12 @@ class LicenseIntegrationTest {
     @Test
     @Transactional
     void duplicateCompensationChangesOnlyOneRecordAndPublishesOneConfirmation() {
+        var request = LicenseMessage.request(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "buyer");
         new LicenseService(store, false).issue(request);
+        assertThat(result().ownerUid()).isEqualTo("buyer");
+        assertThat(store.hasActiveLicense(request.trackId(), "buyer")).isTrue();
+        assertThat(store.hasActiveLicense(request.trackId(), "other")).isFalse();
+        assertThat(store.hasActiveLicense(UUID.randomUUID(), "buyer")).isFalse();
         UUID paymentId = request.paymentId();
         var compensation = new CompensationMessage(1, "REVOKE_LICENSE", UUID.randomUUID(),
                 request.orderId(), java.time.Instant.now(), request.orderId(), request.trackId(),
@@ -48,6 +54,7 @@ class LicenseIntegrationTest {
         message.getMessageProperties().setReceivedRoutingKey(codec.routingKey(compensation));
         compensations.receive(message);
         compensations.receive(message);
+        assertThat(store.hasActiveLicense(request.trackId(), "buyer")).isFalse();
         assertThat(jdbc.queryForObject("SELECT COUNT(revoked_at) FROM license_issuances", Integer.class)).isOne();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM payment_outbox", Integer.class)).isEqualTo(2);
     }
@@ -80,6 +87,8 @@ class LicenseIntegrationTest {
         listener.receive(message);
 
         LicenseMessage result = result();
+        assertThat(result.ownerUid()).isNull();
+        assertThat(store.hasActiveLicense(request.trackId(), "buyer")).isFalse();
         assertThat(result.type()).isEqualTo(LicenseMessage.ISSUED);
         assertThat(result.correlationId()).isEqualTo(request.orderId());
         assertThat(result.requestId()).isEqualTo(request.messageId());

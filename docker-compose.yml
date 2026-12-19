@@ -82,6 +82,10 @@ services:
     environment:
       <<: *service-environment
       SERVER_PORT: 8081
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-sound-hub-4436a}
+      FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:-sound-hub-4436a.firebasestorage.app}
+      FIREBASE_STORAGE_EMULATOR_HOST: ${FIREBASE_STORAGE_EMULATOR_HOST:-}
+      LICENSE_SERVICE_URL: http://license-service:8084
       SOUNDHUB_INTERNAL_TOKEN: ${SOUNDHUB_INTERNAL_TOKEN:?Set a random internal token in .env}
       CATALOG_DB_URL: jdbc:postgresql://postgres:5432/catalog_db
       CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD}
@@ -126,6 +130,7 @@ services:
     environment:
       <<: *service-environment
       SERVER_PORT: 8084
+      SOUNDHUB_INTERNAL_TOKEN: ${SOUNDHUB_INTERNAL_TOKEN:?Set a random internal token in .env}
       LICENSE_SIMULATE_FAILURE: ${LICENSE_SIMULATE_FAILURE:-false}
       LICENSE_DB_URL: jdbc:postgresql://postgres:5432/license_db
       LICENSE_DB_PASSWORD: ${LICENSE_DB_PASSWORD}
