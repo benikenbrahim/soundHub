@@ -1,0 +1,29 @@
+# Use with a unique project name and the main Compose file. See outbox_recovery.py.
+services:
+  postgres:
+    container_name: !reset null
+    ports: !reset []
+    volumes: !override
+      - postgres_data:/var/lib/postgresql/data
+      - ${TEST_DB_INIT:?}:/docker-entrypoint-initdb.d/01-create-databases.sql:ro,Z
+  rabbitmq:
+    container_name: !reset null
+    ports: !reset []
+  api-gateway:
+    ports: !override ["127.0.0.1::8080"]
+    environment:
+      CATALOG_SERVICE_URL: http://catalog-service:8081
+      ORDER_SERVICE_URL: http://order-service:8082
+  catalog-service:
+    ports: ["127.0.0.1::8081"]
+  order-service:
+    ports: ["127.0.0.1::8082"]
+    environment:
+      CATALOG_SERVICE_URL: http://catalog-service:8081
+      RESERVATION_TIMEOUT: 15m
+  payment-service:
+    environment:
+      PAYMENT_SIMULATE_FAILURE: "${TEST_PAYMENT_FAILURE:-false}"
+  license-service:
+    environment:
+      LICENSE_SIMULATE_FAILURE: "${TEST_LICENSE_FAILURE:-false}"

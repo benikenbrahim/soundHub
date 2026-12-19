@@ -19,9 +19,9 @@ public class OutboxRelay {
     private static final Logger log = LoggerFactory.getLogger(OutboxRelay.class);
     private final JdbcTemplate jdbc;
     private final RabbitTemplate rabbit;
-    private final PaymentCodec codec;
+    private final PurchaseCodec codec;
 
-    public OutboxRelay(JdbcTemplate jdbc, RabbitTemplate rabbit, PaymentCodec codec) {
+    public OutboxRelay(JdbcTemplate jdbc, RabbitTemplate rabbit, PurchaseCodec codec) {
         this.jdbc = jdbc;
         this.rabbit = rabbit;
         this.codec = codec;
@@ -32,22 +32,22 @@ public class OutboxRelay {
     @Transactional
     public void publishNext() {
         var pending = jdbc.query("""
-                SELECT message_id, payload FROM payment_outbox
+                SELECT message_id, correlation_id, payload FROM payment_outbox
                 WHERE published_at IS NULL AND next_attempt_at <= CURRENT_TIMESTAMP
                 ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED
-                """, (rs, row) -> new Pending(rs.getObject("message_id", UUID.class), rs.getString("payload")));
+                """, (rs, row) -> new Pending(rs.getObject("message_id", UUID.class), rs.getObject("correlation_id", UUID.class), rs.getString("payload")));
         if (pending.isEmpty()) {
             return;
         }
 
         Pending row = pending.getFirst();
         try {
-            sendAndConfirm(row.payload());
+            sendAndConfirm(row);
         } catch (Exception exception) {
             if (exception instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }
-            log.warn("Payment message {} remains pending: {}", row.id(), exception.getMessage());
+            log.warn("Purchase message {} remains pending: {}", row.id(), exception.getMessage());
             jdbc.update("""
                     UPDATE payment_outbox SET attempts = attempts + 1, next_attempt_at = ?
                     WHERE message_id = ?
@@ -57,18 +57,22 @@ public class OutboxRelay {
         jdbc.update("UPDATE payment_outbox SET published_at = CURRENT_TIMESTAMP WHERE message_id = ?", row.id());
     }
 
-    private void sendAndConfirm(String json) throws Exception {
-        PaymentMessage payment = codec.read(json.getBytes(StandardCharsets.UTF_8));
-        String exchange = PaymentMessage.REQUESTED.equals(payment.type())
-                ? PaymentMessaging.COMMANDS : PaymentMessaging.EVENTS;
+    private void sendAndConfirm(Pending row) throws Exception {
+        String json = row.payload();
+        PurchaseMessage message = codec.read(json.getBytes(StandardCharsets.UTF_8));
+        if (!row.id().equals(message.messageId()) || !row.orderId().equals(message.correlationId())) {
+            throw new IllegalStateException("Outbox identifiers do not match the stored message");
+        }
+        String exchange = message.isCommand()
+                ? PurchaseMessaging.COMMANDS : PurchaseMessaging.EVENTS;
         CorrelationData confirmation = new CorrelationData();
-        rabbit.send(exchange, codec.routingKey(payment), codec.toAmqp(payment, json), confirmation);
+        rabbit.send(exchange, codec.routingKey(message), codec.toAmqp(message, json), confirmation);
         var result = confirmation.getFuture().get(5, TimeUnit.SECONDS);
         if (!result.isAck() || confirmation.getReturned() != null) {
             throw new IllegalStateException("Broker rejected or could not route the message");
         }
     }
 
-    private record Pending(UUID id, String payload) {
+    private record Pending(UUID id, UUID orderId, String payload) {
     }
 }

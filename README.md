@@ -1,7 +1,2 @@
-# SoundHub
-
-A cloud-native music streaming and digital licensing marketplace.
-
-## Overview
-
-SoundHub is a cloud-native music marketplace designed to connect independent artists with listeners and commercial music buyers.
+SoundHub is a music marketplace for independent artists and listeners.
+Artists can publish tracks, and listeners can discover music and purchase licenses.

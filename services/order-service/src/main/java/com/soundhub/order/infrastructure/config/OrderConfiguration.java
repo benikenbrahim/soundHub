@@ -1,12 +1,12 @@
 package com.soundhub.order.infrastructure.config;
 
 import com.soundhub.order.application.port.in.CreateOrderUseCase;
-import com.soundhub.order.application.port.in.OrderPaymentUseCase;
-import com.soundhub.order.application.port.out.OrderPaymentStore;
+import com.soundhub.order.application.port.in.PurchaseUseCase;
+import com.soundhub.order.application.port.out.PurchaseStore;
 import com.soundhub.order.application.port.out.OrderRepository;
 import com.soundhub.order.application.port.out.TrackCatalog;
 import com.soundhub.order.application.service.CreateOrderService;
-import com.soundhub.order.application.service.OrderPaymentService;
+import com.soundhub.order.application.service.PurchaseService;
 import com.soundhub.order.infrastructure.adapter.out.catalog.CatalogHttpAdapter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -20,8 +20,8 @@ import java.time.Duration;
 public class OrderConfiguration {
 
     @Bean
-    public OrderPaymentUseCase orderPayments(OrderPaymentStore orders) {
-        return new OrderPaymentService(orders);
+    public PurchaseUseCase purchaseService(PurchaseStore orders) {
+        return new PurchaseService(orders);
     }
 
     @Bean

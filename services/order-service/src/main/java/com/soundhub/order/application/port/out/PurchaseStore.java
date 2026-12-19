@@ -1,0 +1,16 @@
+package com.soundhub.order.application.port.out;
+
+import com.soundhub.messaging.LicenseMessage;
+import com.soundhub.order.domain.model.Order;
+import com.soundhub.order.domain.model.PurchaseSaga;
+import com.soundhub.order.domain.model.SagaEvent;
+
+import java.util.Optional;
+import java.util.UUID;
+
+public interface PurchaseStore {
+    Optional<Order> findById(UUID id);
+    boolean expired(UUID id);
+    PurchaseSaga loadForUpdate(UUID orderId);
+    void append(PurchaseSaga saga, SagaEvent event, LicenseMessage nextCommand);
+}

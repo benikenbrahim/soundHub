@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SoundHub license message v1",
+  "type": "object",
+  "required": ["version", "type", "messageId", "correlationId", "occurredAt", "orderId", "trackId", "paymentId"],
+  "$defs": {
+    "uuid": { "type": "string", "format": "uuid" }
+  },
+  "properties": {
+    "version": { "const": 1 },
+    "messageId": { "$ref": "#/$defs/uuid" },
+    "correlationId": { "$ref": "#/$defs/uuid", "description": "Equal to orderId" },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "orderId": { "$ref": "#/$defs/uuid" },
+    "trackId": { "$ref": "#/$defs/uuid" },
+    "paymentId": { "$ref": "#/$defs/uuid" }
+  },
+  "oneOf": [
+    {
+      "properties": { "type": { "const": "LicenseRequested" } }
+    },
+    {
+      "properties": {
+        "type": { "const": "LicenseIssued" },
+        "requestId": { "$ref": "#/$defs/uuid" },
+        "licenseId": { "$ref": "#/$defs/uuid" }
+      },
+      "required": ["requestId", "licenseId"]
+    },
+    {
+      "properties": {
+        "type": { "const": "LicenseFailed" },
+        "requestId": { "$ref": "#/$defs/uuid" },
+        "failureReason": { "type": "string", "pattern": "\\S" }
+      },
+      "required": ["requestId", "failureReason"]
+    }
+  ],
+  "unevaluatedProperties": false
+}

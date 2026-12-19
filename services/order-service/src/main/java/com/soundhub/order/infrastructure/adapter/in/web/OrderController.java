@@ -1,7 +1,7 @@
 package com.soundhub.order.infrastructure.adapter.in.web;
 
 import com.soundhub.order.application.port.in.CreateOrderUseCase;
-import com.soundhub.order.application.port.in.OrderPaymentUseCase;
+import com.soundhub.order.application.port.in.PurchaseUseCase;
 import com.soundhub.order.domain.model.Order;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -22,16 +22,31 @@ import java.util.UUID;
 public class OrderController {
 
     private final CreateOrderUseCase createOrder;
-    private final OrderPaymentUseCase payments;
+    private final PurchaseUseCase purchases;
 
-    public OrderController(CreateOrderUseCase createOrder, OrderPaymentUseCase payments) {
+    public OrderController(CreateOrderUseCase createOrder, PurchaseUseCase purchases) {
         this.createOrder = createOrder;
-        this.payments = payments;
+        this.purchases = purchases;
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<Order> get(@PathVariable UUID id) {
-        return ResponseEntity.of(payments.findOrder(id));
+        return ResponseEntity.of(purchases.findOrder(id));
+    }
+
+    @PostMapping("/{id}/cancel")
+    @org.springframework.transaction.annotation.Transactional
+    public ResponseEntity<Order> cancel(@PathVariable UUID id) {
+        var result = purchases.cancel(id, false);
+        if (result.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        Order order = result.get();
+        return switch (order.status()) {
+            case CANCELLED -> ResponseEntity.ok(order);
+            case CANCELLING, PAYMENT_FAILED, LICENSE_FAILED -> ResponseEntity.accepted().body(order);
+            default -> ResponseEntity.status(HttpStatus.CONFLICT).body(order);
+        };
     }
 
     @PostMapping

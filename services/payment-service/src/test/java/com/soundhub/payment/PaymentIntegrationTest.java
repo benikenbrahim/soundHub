@@ -1,7 +1,10 @@
 package com.soundhub.payment;
 
+import com.soundhub.messaging.CompensationMessage;
+import com.soundhub.payment.infrastructure.adapter.in.CompensationListener;
+
 import com.soundhub.messaging.OutboxRelay;
-import com.soundhub.messaging.PaymentCodec;
+import com.soundhub.messaging.PurchaseCodec;
 import com.soundhub.messaging.PaymentMessage;
 import com.soundhub.payment.application.port.out.PaymentProcessor;
 import com.soundhub.payment.domain.PaymentDecision;
@@ -22,6 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,8 +50,39 @@ import static org.mockito.Mockito.when;
 })
 class PaymentIntegrationTest {
 
+    @Autowired private CompensationListener compensations;
+
+    @Test
+    @Transactional
+    void duplicateCompensationChangesOnlyOneRecordAndPublishesOneConfirmation() {
+        when(processor.process(command.orderId())).thenReturn(PaymentDecision.APPROVED);
+        listener.receive(delivery(command));
+        UUID paymentId = jdbc.queryForObject("SELECT id FROM payments", UUID.class);
+        var compensation = new CompensationMessage(1, "REFUND_PAYMENT", UUID.randomUUID(),
+                command.orderId(), java.time.Instant.now(), command.orderId(), command.trackId(),
+                paymentId, null, null);
+        var message = codec.toAmqp(compensation, codec.encode(compensation));
+        message.getMessageProperties().setReceivedRoutingKey(codec.routingKey(compensation));
+        compensations.receive(message);
+        compensations.receive(message);
+        assertThat(jdbc.queryForObject("SELECT COUNT(refunded_at) FROM payments", Integer.class)).isOne();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM payment_outbox", Integer.class)).isEqualTo(2);
+    }
+
+    @Test
+    @Transactional
+    void unknownOperationCannotProduceAConfirmation() {
+        UUID id = UUID.randomUUID();
+        var compensation = new CompensationMessage(1, "REFUND_PAYMENT", UUID.randomUUID(), id,
+                java.time.Instant.now(), id, UUID.randomUUID(), UUID.randomUUID(), null, null);
+        var message = codec.toAmqp(compensation, codec.encode(compensation));
+        message.getMessageProperties().setReceivedRoutingKey(codec.routingKey(compensation));
+        assertThatThrownBy(() -> compensations.receive(message)).hasMessageContaining("does not match");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM payment_outbox", Integer.class)).isZero();
+    }
+
     @Autowired private PaymentRequestListener listener;
-    @Autowired private PaymentCodec codec;
+    @Autowired private PurchaseCodec codec;
     @Autowired private JdbcTemplate jdbc;
     @MockitoBean private PaymentProcessor processor;
 
@@ -63,7 +100,7 @@ class PaymentIntegrationTest {
         verify(processor).process(command.orderId());
         assertThat(jdbc.queryForObject("SELECT status FROM payments", String.class)).isEqualTo(status);
         String payload = jdbc.queryForObject("SELECT payload FROM payment_outbox", String.class);
-        PaymentMessage result = codec.read(payload.getBytes(StandardCharsets.UTF_8));
+        PaymentMessage result = (PaymentMessage) codec.read(payload.getBytes(StandardCharsets.UTF_8));
         assertThat(result.type()).isEqualTo(type);
         assertThat(result.correlationId()).isEqualTo(command.orderId());
         assertThat(result.requestId()).isEqualTo(command.messageId());
@@ -77,6 +114,58 @@ class PaymentIntegrationTest {
         assertThatThrownBy(() -> listener.receive(delivery(command))).isInstanceOf(IllegalStateException.class);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM payments", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM payment_outbox", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM message_inbox", Integer.class)).isZero();
+    }
+
+    @Test
+    void concurrentDeliveriesCommitOnePaymentAndOneResult() throws Exception {
+        when(processor.process(command.orderId())).thenReturn(PaymentDecision.APPROVED);
+        CountDownLatch start = new CountDownLatch(1);
+        try (var threads = Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<Void> consume = () -> {
+                start.await();
+                listener.receive(delivery(command));
+                return null;
+            };
+            var first = threads.submit(consume);
+            var second = threads.submit(consume);
+            start.countDown();
+            first.get(10, TimeUnit.SECONDS);
+            second.get(10, TimeUnit.SECONDS);
+            verify(processor).process(command.orderId());
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM message_inbox", Integer.class)).isOne();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM payments", Integer.class)).isOne();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM payment_outbox", Integer.class)).isOne();
+        } finally {
+            jdbc.update("DELETE FROM payment_outbox WHERE correlation_id = ?", command.orderId());
+            jdbc.update("DELETE FROM payments WHERE order_id = ?", command.orderId());
+            jdbc.update("DELETE FROM message_inbox WHERE message_id = ?", command.messageId());
+        }
+    }
+
+    @Test
+    @Transactional
+    void rejectsReusedMessageIdWithDifferentData() {
+        when(processor.process(command.orderId())).thenReturn(PaymentDecision.APPROVED);
+        listener.receive(delivery(command));
+        var changed = new PaymentMessage(1, command.type(), command.messageId(), command.orderId(),
+                command.occurredAt(), command.orderId(), UUID.randomUUID(), null, null, null);
+        assertThatThrownBy(() -> listener.receive(delivery(changed)))
+                .hasMessageContaining("Message ID reused");
+        verify(processor).process(command.orderId());
+    }
+
+    @Test
+    @Transactional
+    void redeliveryReplaysTheOriginalPublishedResult() {
+        when(processor.process(command.orderId())).thenReturn(PaymentDecision.APPROVED);
+        listener.receive(delivery(command));
+        String payload = jdbc.queryForObject("SELECT payload FROM payment_outbox", String.class);
+        jdbc.update("UPDATE payment_outbox SET published_at = CURRENT_TIMESTAMP");
+        listener.receive(delivery(command));
+        assertThat(jdbc.queryForObject("SELECT payload FROM payment_outbox WHERE published_at IS NULL", String.class))
+                .isEqualTo(payload);
+        verify(processor).process(command.orderId());
     }
 
     @Test

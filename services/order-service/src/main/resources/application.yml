@@ -22,6 +22,7 @@ spring:
   flyway:
     enabled: true
   rabbitmq:
+    connection-timeout: 2s
     publisher-confirm-type: correlated
     publisher-returns: true
     template:

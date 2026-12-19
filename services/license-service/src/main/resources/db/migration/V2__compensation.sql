@@ -1,0 +1,1 @@
+ALTER TABLE license_issuances ADD COLUMN revoked_at TIMESTAMP WITH TIME ZONE;

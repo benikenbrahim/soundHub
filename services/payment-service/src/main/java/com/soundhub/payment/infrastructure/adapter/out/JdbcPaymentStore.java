@@ -29,6 +29,9 @@ public class JdbcPaymentStore implements PaymentStore {
         if (inserted == 0 && !matchesExistingPayment(request)) {
             throw new IllegalArgumentException("Conflicting payment request identifiers");
         }
+        if (inserted == 0) {
+            outbox.replayResult(request.orderId(), request.messageId());
+        }
         return inserted == 1;
     }
 

@@ -1,6 +1,9 @@
 server:
   port: 8084
 
+license:
+  simulate-failure: ${LICENSE_SIMULATE_FAILURE:false}
+
 spring:
   application:
     name: license-service
@@ -17,6 +20,19 @@ spring:
   flyway:
     enabled: true
   rabbitmq:
+    connection-timeout: 2s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 500ms
+          multiplier: 2
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USER:${RABBITMQ_DEFAULT_USER}}

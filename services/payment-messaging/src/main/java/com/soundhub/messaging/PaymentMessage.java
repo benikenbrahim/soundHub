@@ -9,14 +9,14 @@ import java.util.UUID;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PaymentMessage(int version, String type, UUID messageId, UUID correlationId,
                              Instant occurredAt, UUID orderId, UUID trackId,
-                             UUID requestId, UUID paymentId, String failureReason) {
+                             UUID requestId, UUID paymentId, String failureReason) implements PurchaseMessage {
 
     public static final String REQUESTED = "PaymentRequested";
     public static final String SUCCEEDED = "PaymentSucceeded";
     public static final String FAILED = "PaymentFailed";
 
     public PaymentMessage {
-        if (version != 1 || messageId == null || orderId == null || trackId == null
+        if (version != 1 || type == null || messageId == null || orderId == null || trackId == null
                 || occurredAt == null || !orderId.equals(correlationId)) {
             throw new IllegalArgumentException("Invalid payment message envelope");
         }
