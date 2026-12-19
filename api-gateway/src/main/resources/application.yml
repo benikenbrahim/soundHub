@@ -1,3 +1,7 @@
+firebase:
+  project-id: ${FIREBASE_PROJECT_ID:sound-hub-4436a}
+  emulator-host: ${FIREBASE_AUTH_EMULATOR_HOST:}
+
 server:
   port: 8080
 

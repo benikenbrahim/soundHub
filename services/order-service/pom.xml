@@ -82,6 +82,7 @@
                         <configuration>
                             <sources>
                                 <source>${project.basedir}/../payment-messaging/src/main/java</source>
+                                <source>${project.basedir}/../service-access/src/main/java</source>
                             </sources>
                         </configuration>
                     </execution>

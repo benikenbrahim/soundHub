@@ -76,10 +76,13 @@ services:
 
   catalog-service:
     <<: *microservice
-    build: ./services/catalog-service
+    build:
+      context: ./services
+      dockerfile: catalog-service/Dockerfile
     environment:
       <<: *service-environment
       SERVER_PORT: 8081
+      SOUNDHUB_INTERNAL_TOKEN: ${SOUNDHUB_INTERNAL_TOKEN:?Set a random internal token in .env}
       CATALOG_DB_URL: jdbc:postgresql://postgres:5432/catalog_db
       CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD}
 
@@ -95,6 +98,7 @@ services:
     environment:
       <<: *service-environment
       SERVER_PORT: 8082
+      SOUNDHUB_INTERNAL_TOKEN: ${SOUNDHUB_INTERNAL_TOKEN:?Set a random internal token in .env}
       RESERVATION_TIMEOUT: ${RESERVATION_TIMEOUT:-15m}
       ORDER_DB_URL: jdbc:postgresql://postgres:5432/order_db
       ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD}
@@ -143,6 +147,9 @@ services:
       - "127.0.0.1:${GATEWAY_PORT:-8090}:8080"
     environment:
       SERVER_PORT: 8080
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-sound-hub-4436a}
+      FIREBASE_AUTH_EMULATOR_HOST: ${FIREBASE_AUTH_EMULATOR_HOST:-}
+      SOUNDHUB_INTERNAL_TOKEN: ${SOUNDHUB_INTERNAL_TOKEN:?Set a random internal token in .env}
       JAVA_TOOL_OPTIONS: "-Xmx256m -XX:ActiveProcessorCount=2"
       CATALOG_SERVICE_URL: ${CATALOG_SERVICE_URL:-http://catalog-service:8081}
       ORDER_SERVICE_URL: ${ORDER_SERVICE_URL:-http://order-service:8082}

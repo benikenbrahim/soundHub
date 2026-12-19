@@ -1,0 +1,1 @@
+ALTER TABLE tracks ADD COLUMN owner_uid VARCHAR(128);

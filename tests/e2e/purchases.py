@@ -4,10 +4,10 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
 from threading import Barrier
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from uuid import UUID
 
-from outbox_recovery import compose, gateway, isolated_project, post, sql, verify, wait_until
+from outbox_recovery import compose, gateway, headers, isolated_project, post, sql, verify, wait_until
 
 
 def create_track(base):
@@ -24,7 +24,7 @@ def reserve(base, track):
 
 
 def read(base, oid):
-    with urlopen(f"{base}/api/v1/orders/{oid}", timeout=10) as response:
+    with urlopen(Request(f"{base}/api/v1/orders/{oid}", headers=headers("listener")), timeout=10) as response:
         return json.load(response)
 
 
@@ -133,7 +133,7 @@ def replay(base, ids):
 
 
 def suite():
-    cancelled = verify(full_stack=True)
+    cancelled = verify()
     base = gateway()
     track = create_track(base)
     oid = reserve(base, track)

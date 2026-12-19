@@ -3,6 +3,7 @@ WORKDIR /build/order-service
 COPY order-service/pom.xml .
 COPY order-service/src ./src
 COPY payment-messaging/src/main/java /build/payment-messaging/src/main/java
+COPY service-access/src/main/java /build/service-access/src/main/java
 RUN --mount=type=cache,target=/root/.m2,sharing=locked mvn -B -ntp package
 
 FROM eclipse-temurin:21-jre-alpine

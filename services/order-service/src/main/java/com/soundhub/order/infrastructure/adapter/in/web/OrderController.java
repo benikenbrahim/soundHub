@@ -1,5 +1,8 @@
 package com.soundhub.order.infrastructure.adapter.in.web;
 
+import com.soundhub.access.ServiceAccess;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.RequestHeader;
 import com.soundhub.order.application.port.in.CreateOrderUseCase;
 import com.soundhub.order.application.port.in.PurchaseUseCase;
 import com.soundhub.order.domain.model.Order;
@@ -21,10 +24,12 @@ import java.util.UUID;
 @RequestMapping("/api/v1/orders")
 public class OrderController {
 
+    private final ServiceAccess access;
     private final CreateOrderUseCase createOrder;
     private final PurchaseUseCase purchases;
 
-    public OrderController(CreateOrderUseCase createOrder, PurchaseUseCase purchases) {
+    public OrderController(ServiceAccess access, CreateOrderUseCase createOrder, PurchaseUseCase purchases) {
+        this.access = access;
         this.createOrder = createOrder;
         this.purchases = purchases;
     }
@@ -35,7 +40,7 @@ public class OrderController {
     }
 
     @PostMapping("/{id}/cancel")
-    @org.springframework.transaction.annotation.Transactional
+    @Transactional
     public ResponseEntity<Order> cancel(@PathVariable UUID id) {
         var result = purchases.cancel(id, false);
         if (result.isEmpty()) {
@@ -50,9 +55,12 @@ public class OrderController {
     }
 
     @PostMapping
+    @Transactional
     @ResponseStatus(HttpStatus.CREATED)
-    public Order create(@Valid @RequestBody CreateOrderRequest request) {
-        return createOrder.createOrder(request.trackId());
+    public Order create(@RequestHeader("X-SoundHub-Uid") String uid, @Valid @RequestBody CreateOrderRequest request) {
+        Order order = createOrder.createOrder(request.trackId());
+        access.assignOwner(order.id(), uid);
+        return order;
     }
 
     public record CreateOrderRequest(@NotNull UUID trackId) {

@@ -1,5 +1,6 @@
 package com.soundhub.order;
 
+import com.soundhub.access.ServiceAccess;
 import com.soundhub.messaging.PurchaseMessaging;
 import com.soundhub.order.infrastructure.adapter.out.persistence.OrderProjectionRebuilder;
 import org.springframework.boot.SpringApplication;
@@ -7,7 +8,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Import;
 
 @SpringBootApplication
-@Import(PurchaseMessaging.class)
+@Import({PurchaseMessaging.class, ServiceAccess.class})
 public class OrderServiceApplication {
 
     public static void main(String[] args) {

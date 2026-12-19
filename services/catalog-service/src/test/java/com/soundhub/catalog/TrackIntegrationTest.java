@@ -29,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
+        "SOUNDHUB_INTERNAL_TOKEN=local-test-internal-token-00000000000",
         "spring.datasource.url=jdbc:h2:mem:catalog_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
@@ -39,6 +40,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Transactional
 class TrackIntegrationTest {
+
+    @org.springframework.boot.test.context.TestConfiguration
+    static class TrustedGateway {
+        @org.springframework.context.annotation.Bean
+        org.springframework.boot.test.autoconfigure.web.servlet.MockMvcBuilderCustomizer identity() {
+            return builder -> builder.defaultRequest(get("/")
+                    .header("X-SoundHub-Token", "local-test-internal-token-00000000000")
+                    .header("X-SoundHub-Uid", "test-owner")
+                    .header("X-SoundHub-Role", "ADMIN"));
+        }
+    }
 
     private static final String TRACKS = "/api/v1/tracks";
     private static final String PREMIUM_TRACK = """

@@ -12,12 +12,33 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import static org.mockito.Mockito.when;
 import reactor.core.publisher.Mono;
 import reactor.netty.DisposableServer;
 import reactor.netty.http.server.HttpServer;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "SOUNDHUB_INTERNAL_TOKEN=local-test-internal-token-00000000000")
 class GatewayRoutingTest {
+
+    @MockitoBean FirebaseTokens tokens;
+
+    @org.junit.jupiter.api.BeforeEach
+    void roles() throws Exception {
+        when(tokens.verify("admin")).thenReturn(new FirebaseTokens.User("admin", "ADMIN"));
+        when(tokens.verify("listener")).thenReturn(new FirebaseTokens.User("buyer", "LISTENER"));
+        when(tokens.verify("invalid")).thenThrow(new IllegalArgumentException());
+    }
+
+    @Test
+    void rejectsMissingAndInvalidTokensAndForgedAdminHeader() {
+        client.get().uri("/api/v1/orders").exchange().expectStatus().isUnauthorized();
+        client.get().uri("/api/v1/orders").headers(h -> h.setBearerAuth("invalid"))
+                .exchange().expectStatus().isUnauthorized();
+        client.post().uri("/api/v1/tracks").headers(h -> h.setBearerAuth("listener"))
+                .header("X-SoundHub-Role", "ADMIN").exchange().expectStatus().isForbidden();
+    }
 
     private static final List<DisposableServer> services = new ArrayList<>();
 
@@ -50,14 +71,14 @@ class GatewayRoutingTest {
             "ANALYTICS, /api/v1/analytics/sales?period=month"
     })
     void forwardsTheOriginalUriToTheMatchingService(String service, String uri) {
-        client.get().uri(uri).exchange()
+        client.get().uri(uri).headers(h -> h.setBearerAuth("admin")).exchange()
                 .expectStatus().isOk()
                 .expectBody(String.class).isEqualTo(service + " " + uri);
     }
 
     @Test
     void rejectsUnknownPaths() {
-        client.get().uri("/api/v1/tracks-extra").exchange()
+        client.get().uri("/api/v1/tracks-extra").headers(h -> h.setBearerAuth("admin")).exchange()
                 .expectStatus().isNotFound();
     }
 

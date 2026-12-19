@@ -1,5 +1,8 @@
 package com.soundhub.catalog.infrastructure.adapter.in.web;
 
+import com.soundhub.access.ServiceAccess;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.RequestHeader;
 import com.soundhub.catalog.application.port.in.ManageTracksUseCase;
 import com.soundhub.catalog.application.port.in.QueryTracksUseCase;
 import com.soundhub.catalog.application.port.in.TrackSearch;
@@ -22,18 +25,23 @@ import java.util.UUID;
 @RequestMapping("/api/v1/tracks")
 public class TrackController {
 
+    private final ServiceAccess access;
     private final ManageTracksUseCase commands;
     private final QueryTracksUseCase queries;
 
-    public TrackController(ManageTracksUseCase commands, QueryTracksUseCase queries) {
+    public TrackController(ServiceAccess access, ManageTracksUseCase commands, QueryTracksUseCase queries) {
+        this.access = access;
         this.commands = commands;
         this.queries = queries;
     }
 
     @PostMapping
+    @Transactional
     @ResponseStatus(HttpStatus.CREATED)
-    public TrackResponse createTrack(@RequestBody TrackRequest request) {
-        return TrackResponse.from(commands.createTrack(request.toMetadata()));
+    public TrackResponse createTrack(@RequestHeader("X-SoundHub-Uid") String uid, @RequestBody TrackRequest request) {
+        var track = commands.createTrack(request.toMetadata());
+        access.assignOwner(track.id(), uid);
+        return TrackResponse.from(track);
     }
 
     @GetMapping("/{id}")

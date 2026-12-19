@@ -29,13 +29,16 @@ class TrackControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
+    private com.soundhub.access.ServiceAccess access;
+
+    @MockitoBean
     private TrackRepository trackRepository;
 
     @Test
     void returnsCreatedWithTheDraftTrack() throws Exception {
         when(trackRepository.save(any())).thenAnswer(call -> call.getArgument(0));
 
-        mockMvc.perform(post("/api/v1/tracks")
+        mockMvc.perform(post("/api/v1/tracks").header("X-SoundHub-Uid", "test-artist")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"title":"Night Session"}
@@ -60,7 +63,7 @@ class TrackControllerTest {
             "{\"title\":\"Song\",\"status\":\"PUBLISHED\"}"
     })
     void rejectsInvalidTypesAndClientProvidedStatus(String body) throws Exception {
-        mockMvc.perform(post("/api/v1/tracks").contentType(MediaType.APPLICATION_JSON).content(body))
+        mockMvc.perform(post("/api/v1/tracks").header("X-SoundHub-Uid", "test-artist").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(trackRepository);
@@ -70,7 +73,7 @@ class TrackControllerTest {
     @ValueSource(strings = {"{}", "{\"title\":null}", "{\"title\":\"\"}",
             "{\"title\":\"   \"}", "{\"title\":123}"})
     void returnsBadRequestForInvalidTitle(String body) throws Exception {
-        mockMvc.perform(post("/api/v1/tracks")
+        mockMvc.perform(post("/api/v1/tracks").header("X-SoundHub-Uid", "test-artist")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isBadRequest())
@@ -85,7 +88,7 @@ class TrackControllerTest {
                 {"title":"%s"}
                 """.formatted("a".repeat(201));
 
-        mockMvc.perform(post("/api/v1/tracks")
+        mockMvc.perform(post("/api/v1/tracks").header("X-SoundHub-Uid", "test-artist")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isBadRequest())

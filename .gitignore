@@ -1,1 +1,10 @@
 .env
+.env.*
+!.env.example
+firebase-debug*.log
+*-debug.log
+.firebase/
+node_modules/
+*firebase-adminsdk*.json
+*service-account*.json
+firebase/credentials/

@@ -31,13 +31,16 @@ public class OrderConfiguration {
 
     @Bean
     public TrackCatalog trackCatalog(RestClient.Builder builder,
+                                     @Value("${SOUNDHUB_INTERNAL_TOKEN}") String internalToken,
                                      @Value("${catalog.base-url}") String baseUrl,
                                      @Value("${catalog.connect-timeout}") Duration connectTimeout,
                                      @Value("${catalog.read-timeout}") Duration readTimeout) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(timeoutMillis(connectTimeout));
         factory.setReadTimeout(timeoutMillis(readTimeout));
-        RestClient client = builder.baseUrl(baseUrl).requestFactory(factory).build();
+        RestClient client = builder.baseUrl(baseUrl).requestFactory(factory)
+                .defaultHeader("X-SoundHub-Token", internalToken)
+                .defaultHeader("X-SoundHub-Role", "ORDER_SERVICE").build();
         return new CatalogHttpAdapter(client);
     }
 

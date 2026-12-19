@@ -3,6 +3,8 @@
 import json
 import os
 from pathlib import Path
+import secrets
+import socket
 import shutil
 import subprocess
 import tempfile
@@ -37,10 +39,35 @@ def wait_until(description, check, seconds=90):
     raise TimeoutError(description)
 
 
+TOKENS = {}
+
+
+def prepare_users(folder):
+    config = json.loads((ROOT / "firebase.json").read_text())
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    config["emulators"]["auth"]["port"] = port
+    (folder / "firebase.json").write_text(json.dumps(config))
+    output = folder / "tokens.json"
+    env = dict(os.environ, FIREBASE_PROJECT_ID="demo-soundhub", TEST_TOKENS=str(output))
+    env.pop("FIREBASE_AUTH_EMULATOR_HOST", None)
+    subprocess.run(["firebase", "emulators:exec", "--only", "auth", "--project", "demo-soundhub",
+                    "--non-interactive", 'node "' + str(ROOT / "firebase/test-users.mjs") + '"'],
+                   cwd=folder, env=env, check=True)
+    TOKENS.update(json.loads(output.read_text()))
+    output.unlink()
+    os.environ["TEST_AUTH_HOST"] = f"127.0.0.1:{port}"
+
+
+def headers(user):
+    return {"Content-Type": "application/json", "Authorization": "Bearer " + TOKENS[user]}
+
+
 def post(base, path, payload=None):
     data = json.dumps(payload).encode() if payload else None
     request = Request(base + "/api/v1/" + path, method="POST", data=data,
-                      headers={"Content-Type": "application/json"})
+                      headers=headers("artist" if path.startswith("tracks") else "listener"))
     with urlopen(request, timeout=15) as response:
         return json.load(response)
 
@@ -70,11 +97,10 @@ def gateway():
     return "http://" + compose("port", "api-gateway", "8080")
 
 
-def verify(full_stack=False):
-    services = ["api-gateway"] if full_stack else PARTICIPANTS
-    compose("up", "-d", "--build", "--wait", "--wait-timeout", "180", *services)
-    catalog = gateway() if full_stack else "http://" + compose("port", "catalog-service", "8081")
-    orders = gateway() if full_stack else "http://" + compose("port", "order-service", "8082")
+def verify():
+    compose("up", "-d", "--build", "--wait", "--wait-timeout", "180", "api-gateway")
+    catalog = gateway()
+    orders = gateway()
     track = post(catalog, "tracks", {"title": "Recovery", "artist": "Test", "genre": "Jazz",
                                      "classification": "PREMIUM"})
     post(catalog, "tracks/" + track["id"] + "/publish")
@@ -96,7 +122,7 @@ def verify(full_stack=False):
     wait_until("purchase recovery", lambda: sql("order", status) == "COMPLETED")
     assert sql("payment", "SELECT request_id FROM payments") == original
     # Docker can allocate another ephemeral host port when a container restarts.
-    orders = gateway() if full_stack else "http://" + compose("port", "order-service", "8082")
+    orders = gateway()
     post(orders, "orders/" + order["id"] + "/cancel")
     wait_until("compensation", lambda: sql("order", status) == "CANCELLED")
     before = snapshot()
@@ -133,6 +159,8 @@ def isolated_project():
         raise RuntimeError("Run without Python optimization so assertions are enabled")
     os.environ["TEST_PAYMENT_FAILURE"] = os.environ["TEST_LICENSE_FAILURE"] = "false"
     with tempfile.TemporaryDirectory() as folder:
+        prepare_users(Path(folder))
+        os.environ["SOUNDHUB_INTERNAL_TOKEN"] = secrets.token_hex(32)
         # Give the disposable database its own init file and SELinux label.
         os.environ["TEST_DB_INIT"] = shutil.copy(ROOT / "infrastructure/postgres/01-create-databases.sql", folder)
         try:
