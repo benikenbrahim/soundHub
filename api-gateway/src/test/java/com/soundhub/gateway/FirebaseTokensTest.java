@@ -52,6 +52,14 @@ class FirebaseTokensTest {
     }
 
     @Test
+    void rejectsUidsThatCannotIdentifyASingleFirestoreProfile() throws Exception {
+        for (String uid : new String[]{"profiles/other", ".", "..", "__reserved__"}) {
+            String token = sign(claims().subject(uid), key);
+            assertThrows(IllegalArgumentException.class, () -> tokens.verify(token), uid);
+        }
+    }
+
+    @Test
     void rejectsInvalidClaims() throws Exception {
         for (var builder : new JWTClaimsSet.Builder[]{claims().issuer("other"), claims().audience("other"),
                 claims().subject(""), claims().expirationTime(new Date(0)), claims().issueTime(null),

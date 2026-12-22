@@ -1,0 +1,38 @@
+{
+  "name": "soundhub-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "dev:emulator": "vite --mode emulator",
+    "test:auth": "playwright test",
+    "test:purchases": "node --experimental-strip-types tests/purchase-status.mjs",
+    "test:admin": "node --experimental-strip-types tests/admin-summary.mjs",
+    "test:unit": "node --experimental-strip-types tests/unit.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.2.5",
+    "@tanstack/react-query": "^5.90.0",
+    "firebase": "12.4.0",
+    "lucide-react": "^1.61.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router-dom": "7.18.4",
+    "recharts": "^3.11.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^22.20.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "~5.9.3",
+    "vite": "^8.3.5"
+  }
+}

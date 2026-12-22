@@ -1,6 +1,8 @@
 package com.soundhub.order.infrastructure.config;
 
 import com.soundhub.order.application.port.in.CreateOrderUseCase;
+import com.soundhub.order.application.port.in.ArtistSales;
+import com.soundhub.order.application.port.out.ArtistTracks;
 import com.soundhub.order.application.port.in.PurchaseUseCase;
 import com.soundhub.order.application.port.out.PurchaseStore;
 import com.soundhub.order.application.port.out.OrderRepository;
@@ -30,7 +32,12 @@ public class OrderConfiguration {
     }
 
     @Bean
-    public TrackCatalog trackCatalog(RestClient.Builder builder,
+    public ArtistSales artistSales(ArtistTracks catalog, PurchaseStore orders) {
+        return uid -> orders.sales(catalog.ownedBy(uid));
+    }
+
+    @Bean
+    public CatalogHttpAdapter trackCatalog(RestClient.Builder builder,
                                      @Value("${SOUNDHUB_INTERNAL_TOKEN}") String internalToken,
                                      @Value("${catalog.base-url}") String baseUrl,
                                      @Value("${catalog.connect-timeout}") Duration connectTimeout,

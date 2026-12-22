@@ -14,7 +14,7 @@ export const documentRoot = `projects/${projectId}/databases/(default)/documents
 export const documents = `${origin}/v1/${documentRoot}`;
 
 export function documentId(value) {
-  if (typeof value !== "string" || !value || value.includes("/") || value === "." || value === "..") {
+  if (typeof value !== "string" || !value || value.includes("/") || value === "." || value === ".." || /^__.*__$/.test(value)) {
     throw new TypeError("Expected a single Firestore document ID");
   }
   return value;

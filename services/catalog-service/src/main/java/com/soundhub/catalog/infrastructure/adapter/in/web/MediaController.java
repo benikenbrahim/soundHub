@@ -33,9 +33,13 @@ public class MediaController {
 
     @GetMapping
     public ResponseEntity<InputStreamResource> download(@PathVariable UUID id, @PathVariable Kind kind,
-                                                        @RequestHeader("X-SoundHub-Uid") String uid) throws IOException {
-        var file = media.download(id, kind, uid);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
+                                                        @RequestHeader("X-SoundHub-Uid") String uid,
+                                                        @RequestHeader(value = "Prefer", defaultValue = "") String prefer)
+            throws IOException {
+        var file = media.download(id, kind, uid, "preview-if-locked".equals(prefer));
+        var response = ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate());
+        if (file.preview()) response.header("Preference-Applied", "preview-if-locked");
+        return response
                 .header("X-Content-Type-Options", "nosniff")
                 .contentType(MediaType.parseMediaType(file.contentType())).contentLength(file.size())
                 .body(new InputStreamResource(file.data()));

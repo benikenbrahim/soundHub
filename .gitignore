@@ -12,3 +12,5 @@ google-credentials.json
 application_default_credentials.json
 firebase/functions/lib/
 order-notifications.json
+
+!.env.cloud.example

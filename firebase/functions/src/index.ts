@@ -26,7 +26,7 @@ function kinds(type: string): Notice[] {
 }
 
 export const notifyPurchase = onDocumentCreated(
-  { document: "purchaseEvents/{messageId}", retry: true },
+  { document: "purchaseEvents/{messageId}", region: "europe-west1", retry: true },
   async event => {
     const data = event.data?.data();
     if (!data) return;
@@ -36,7 +36,7 @@ export const notifyPurchase = onDocumentCreated(
         correlationId !== orderId || ![messageId, orderId, trackId].every(
           id => typeof id === "string" && uuid.test(id)) ||
         typeof ownerUid !== "string" || !/^[!-~]{1,128}$/.test(ownerUid) ||
-        ownerUid.includes("/") || ownerUid === "." || ownerUid === "..") {
+        ownerUid.includes("/") || ownerUid === "." || ownerUid === ".." || /^__.*__$/.test(ownerUid)) {
       logger.error("Invalid purchase event", { messageId: event.params.messageId });
       return;
     }

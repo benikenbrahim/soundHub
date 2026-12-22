@@ -51,6 +51,8 @@ public class FirebaseTokens {
         if (!("https://securetoken.google.com/" + project).equals(claims.getIssuer())
                 || !List.of(project).equals(claims.getAudience())
                 || uid == null || !uid.matches("[!-~]{1,128}")
+                // The same verified UID becomes a profile document ID in Firestore.
+                || uid.contains("/") || uid.equals(".") || uid.equals("..") || uid.matches("__.*__")
                 || claims.getExpirationTime() == null || !claims.getExpirationTime().toInstant().isAfter(now)
                 || claims.getIssueTime() == null || claims.getIssueTime().toInstant().isAfter(now)
                 || authTime == null || authTime <= 0 || authTime > now.getEpochSecond()) {

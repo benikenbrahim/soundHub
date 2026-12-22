@@ -97,6 +97,34 @@ class OrderIntegrationTest {
     @Autowired private OrderProjectionRebuilder projections;
 
     @Test
+    void checkoutRetryHasOnePaymentAndPrivateHistory() throws Exception {
+        catalogReplies(200, track("PUBLISHED", "PREMIUM"));
+        var key = UUID.randomUUID();
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/api/v1/orders").header("Idempotency-Key", key.toString())
+                    .contentType(APPLICATION_JSON).content("{\"trackId\":\"" + trackId + "\",\"offer\":\"PERSONAL\"}"))
+                    .andExpect(status().isCreated());
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM payment_outbox", Integer.class)).isOne();
+        mvc.perform(get("/api/v1/orders"))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].order.trackId").value(trackId.toString()))
+                .andExpect(jsonPath("$[0].events[0]").value("ORDER_RESERVED"))
+                .andExpect(jsonPath("$[0].expiresAt").exists());
+        mvc.perform(get("/api/v1/orders").header("X-SoundHub-Uid", "other"))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void unavailableOfferCannotBecomeAPersonalPurchase() throws Exception {
+        catalogReplies(200, track("PUBLISHED", "PREMIUM"));
+        mvc.perform(post("/api/v1/orders").contentType(APPLICATION_JSON)
+                .content("{\"trackId\":\"" + trackId + "\",\"offer\":\"EXCLUSIVE\"}"))
+                .andExpect(status().isBadRequest());
+        assertNoOrders();
+    }
+
+    @Test
     void rebuildUsesHistoryAndLeavesLegacyOrdersAlone() throws Exception {
         var payment = createPaymentRequest().result(UUID.randomUUID(), null);
         var license = licenseRequest(payment).result(UUID.randomUUID(), null);

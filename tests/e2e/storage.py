@@ -70,9 +70,7 @@ def request(url, user, expected, data=None, content_type=None, extra=None):
         assert e.code == expected, (user, url, e.code, expected)
 
 
-def verify():
-    compose("up", "-d", "--build", "--wait", "--wait-timeout", "180", "api-gateway")
-    base = gateway()
+def upload_premium(base):
     metadata = {"title": "Test", "artist": "Mia", "genre": "Jazz", "classification": "PREMIUM"}
     track = post(base, "tracks", metadata)["id"]
     path = f"{base}/api/v1/tracks/{track}"
@@ -97,7 +95,13 @@ def verify():
     assert request(cover, "listener", 200) == png
     request(audio, "listener", 403)
     print("PASS  Storage upload, replacement, media validation, ownership and publication")
+    return track, audio, sound
 
+
+def verify():
+    compose("up", "-d", "--build", "--wait", "--wait-timeout", "180", "api-gateway")
+    base = gateway()
+    track, audio, sound = upload_premium(base)
     spoof = {"X-SoundHub-Uid": "forged", "X-SoundHub-Role": "ADMIN"}
     order = check(base, "orders", "listener", 201, "POST", {"trackId": track}, spoof)["id"]
     successful(base, order)

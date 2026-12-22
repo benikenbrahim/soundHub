@@ -16,14 +16,18 @@ service cloud.firestore {
           && data.displayName.size() <= 80
           && data.displayName.matches('.*[^\\s].*')
           && data.get('bio', '') is string
-          && data.get('bio', '').size() <= 500;
+          && data.get('bio', '').size() <= 500
+          && data.get('showBadge', true) is bool
+          && data.get('unreadFirst', false) is bool
+          && data.get('avatarVersion', '') is string
+          && data.get('avatarVersion', '').size() <= 64;
       }
 
       allow get: if isOwner(uid);
       allow create: if isOwner(uid) && validProfile(request.resource.data)
-        && request.resource.data.keys().hasOnly(['displayName', 'bio']);
+        && request.resource.data.keys().hasOnly(['displayName', 'bio', 'showBadge', 'unreadFirst', 'avatarVersion']);
       allow update: if isOwner(uid) && validProfile(request.resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'bio']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'bio', 'showBadge', 'unreadFirst', 'avatarVersion']);
 
       match /notifications/{notificationId} {
         allow get, list: if isOwner(uid);

@@ -2,12 +2,14 @@ package com.soundhub.catalog.application.service;
 
 import com.soundhub.catalog.application.port.in.QueryTracksUseCase;
 import com.soundhub.catalog.application.port.in.TrackMedia;
+import com.soundhub.catalog.application.port.out.AudioPreview;
 import com.soundhub.catalog.application.port.out.LicenseAccess;
 import com.soundhub.catalog.application.port.out.MediaRepository;
 import com.soundhub.catalog.application.port.out.MediaStorage;
 import com.soundhub.catalog.domain.exception.TrackStateException;
 import com.soundhub.catalog.domain.model.*;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Optional;
@@ -18,12 +20,15 @@ public class MediaService implements TrackMedia {
     private final MediaRepository files;
     private final MediaStorage storage;
     private final LicenseAccess licenses;
+    private final AudioPreview previews;
 
-    public MediaService(QueryTracksUseCase tracks, MediaRepository files, MediaStorage storage, LicenseAccess licenses) {
+    public MediaService(QueryTracksUseCase tracks, MediaRepository files, MediaStorage storage, LicenseAccess licenses,
+                        AudioPreview previews) {
         this.tracks = tracks;
         this.files = files;
         this.storage = storage;
         this.licenses = licenses;
+        this.previews = previews;
     }
 
     @Override
@@ -54,7 +59,7 @@ public class MediaService implements TrackMedia {
     }
 
     @Override
-    public Download download(UUID id, MediaFile.Kind kind, String uid) throws IOException {
+    public Download download(UUID id, MediaFile.Kind kind, String uid, boolean allowPreview) throws IOException {
         var file = files.find(id, kind).orElseThrow(() -> new java.util.NoSuchElementException("Missing file"));
         Track track = tracks.getTrack(id);
         if (track.status() != TrackStatus.PUBLISHED) {
@@ -62,8 +67,12 @@ public class MediaService implements TrackMedia {
         }
         if (kind == MediaFile.Kind.audio && track.metadata().classification() == TrackClassification.PREMIUM
                 && !licenses.active(id, uid)) {
-            throw new SecurityException("Active license required.");
+            if (!allowPreview) throw new SecurityException("Active license required.");
+            try (var source = storage.open(file)) {
+                byte[] clip = previews.firstThirtySeconds(file.contentType(), source);
+                return new Download("audio/wav", clip.length, new ByteArrayInputStream(clip), true);
+            }
         }
-        return new Download(file.contentType(), file.size(), storage.open(file));
+        return new Download(file.contentType(), file.size(), storage.open(file), false);
     }
 }

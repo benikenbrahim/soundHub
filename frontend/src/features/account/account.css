@@ -1,0 +1,12 @@
+.bell .badge { position: absolute; top: 0; left: 51%; font-size: 11px; line-height: 18px; min-width: 18px; padding-inline: 4px; font-weight: 700; background: var(--accent); color: #180e27; border-radius: 30px; }
+.panel-body .notice { display: flex; align-items: start; gap: 13px; border-top: 1px solid #32323e; padding: 17px 0; overflow-wrap: anywhere; }
+.notice svg { color: var(--accent); margin-top: 3px; }
+.notice[data-read=true] :is(svg,strong) { color: var(--dim); }
+.panel-body .notice p { margin: 4px 0; color: #c1bfcd; }
+.profile-editor fieldset { display: grid; gap: 15px; font-size: 14px; min-width: 0; grid-template-columns: minmax(0,1fr); }
+.profile-editor .portrait { width: 62px; height: 62px; flex: none; border-radius: 50%; object-fit: cover; background: #422c69; display: grid; place-items: center; font-size: 24px; }
+.profile-editor input[name=name], .profile-editor textarea { display: block; padding: 10px; background: #101016; border-radius: 9px; margin: 5px 0 0; width: 100%; }
+.profile-editor input[type=checkbox] { display: inline; width: auto; margin: 0 10px 0 0; accent-color: var(--accent); }
+.profile-editor input[type=file] { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; opacity: 0; }
+.profile-editor label:focus-within.chip { outline: 2px solid var(--accent); }
+.profile-editor [role=status] { color: #ddccff; margin-top: 8px; font-size: 14px; }

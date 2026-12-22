@@ -7,9 +7,11 @@ import com.soundhub.messaging.PurchaseMessage;
 import com.soundhub.order.application.port.in.PurchaseUseCase;
 import com.soundhub.order.application.port.out.PurchaseStore;
 import com.soundhub.order.domain.model.Order;
+import com.soundhub.order.domain.model.PurchaseHistory;
 import com.soundhub.order.domain.model.PurchaseSaga;
 import com.soundhub.order.domain.model.SagaEvent;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -71,6 +73,11 @@ public class PurchaseService implements PurchaseUseCase {
             saga.apply(event, null);
             orders.append(saga, event, null);
         }
+    }
+
+    @Override
+    public List<PurchaseHistory> history(String ownerUid) {
+        return orders.history(ownerUid);
     }
 
     @Override

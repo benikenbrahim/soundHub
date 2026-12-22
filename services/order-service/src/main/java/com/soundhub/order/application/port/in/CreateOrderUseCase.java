@@ -6,5 +6,5 @@ import java.util.UUID;
 
 public interface CreateOrderUseCase {
 
-    Order createOrder(UUID trackId, String ownerUid);
+    Order createOrder(UUID trackId, String ownerUid, UUID checkoutKey);
 }

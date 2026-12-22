@@ -57,6 +57,9 @@ test("reject role changes, forged ownership and invalid profile fields", async (
   await denied(owner, profile, "PATCH", { displayName: { stringValue: "   " } });
   await denied(owner, profile, "PATCH", { ...name, bio: { stringValue: "x".repeat(501) } });
   await denied(other, "/profiles/" + other.localId, "PATCH", { ...name, role: { stringValue: "ADMIN" } });
+  await denied(owner, profile, "PATCH", { ...name, showBadge: { stringValue: "true" } });
+  await denied(owner, profile, "PATCH", { ...name, unreadFirst: { integerValue: 1 } });
+  await denied(owner, profile, "PATCH", { ...name, avatarVersion: { stringValue: "x".repeat(65) } });
   await denied(owner, profile, "DELETE");
 });
 
@@ -104,6 +107,9 @@ test("list newest first, paginate and toggle only read status", async () => {
 });
 
 test("reject invalid IDs and unknown recipients", async () => {
+  for (const localId of ["profiles/other", ".", "..", "__reserved__"]) {
+    assert.throws(() => firestoreFor({ ...owner, localId }), TypeError);
+  }
   await assert.rejects(client.setRead("../another", true), TypeError);
   await assert.rejects(sendNotification("unknown-user", "Title", "Body"), { code: "auth/user-not-found" });
 });

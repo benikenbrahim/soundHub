@@ -62,22 +62,30 @@ def verify(host):
     print("PASS  All four notifications match the buyer, RabbitMQ message IDs and order correlation IDs")
 
 
-def run():
+def run(full=False, script=None):
     subprocess.run(["npm", "--prefix", "firebase/functions", "run", "build"], cwd=ROOT, check=True)
     address = subprocess.check_output(["docker", "network", "inspect", "bridge", "--format",
                                        "{{(index .IPAM.Config 0).Gateway}}"], text=True).strip()
-    with socket.socket() as sock:
-        sock.bind((address, 0))
-        port = sock.getsockname()[1]
     config = json.loads((ROOT / "firebase.json").read_text())
-    config["emulators"]["firestore"] = {"host": address, "port": port}
+    services = ["auth", "firestore", "functions"]
+    if full:
+        services.append("storage")
+    for name in services:
+        host = address if name in ("firestore", "storage") else "127.0.0.1"
+        with socket.socket() as sock:
+            sock.bind((host, 0))
+            config["emulators"][name] = {"host": host, "port": sock.getsockname()[1]}
+    if script is None:
+        script = "firebase_integration" if full else "notifications"
+    if script not in {"firebase_integration", "notifications", "frontend_account", "soundhub"}:
+        raise ValueError("Unknown Firebase test script")
     # Keep the config beside firebase.json so rules and the Functions source resolve correctly.
     with tempfile.NamedTemporaryFile(mode="w", dir=ROOT, suffix=".json") as tmp:
         json.dump(config, tmp)
         tmp.flush()
-        subprocess.run(["firebase", "emulators:exec", "--only", "auth,firestore,functions",
+        subprocess.run(["firebase", "emulators:exec", "--only", ",".join(services),
                         "--project", "demo-soundhub", "--config", tmp.name, "--non-interactive",
-                        "python3 -Bu tests/e2e/notifications.py --verify"], cwd=ROOT, check=True)
+                        f"python3 -Bu tests/e2e/{script}.py --verify"], cwd=ROOT, check=True)
 
 
 if __name__ == "__main__":

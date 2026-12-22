@@ -77,7 +77,14 @@ def simulate(service, enabled):
 
 
 def failed_purchase(base, track, service):
-    simulate(service, True)
+    try:
+        simulate(service, True)
+        return verify_failed_order(base, track, service)
+    finally:
+        simulate(service, False)
+
+
+def verify_failed_order(base, track, service):
     oid = reserve(base, track)
     order = outcome(base, oid, "CANCELLED")
     assert order["licenseId"] is None
@@ -96,7 +103,6 @@ def failed_purchase(base, track, service):
     assert history(oid) == expected + ["RESERVATION_RELEASED"]
     assert sql("order", f"SELECT count(released_at) FROM orders WHERE id='{oid}'") == "1"
     print("PASS ", " -> ".join(history(oid)))
-    simulate(service, False)
     return oid
 
 

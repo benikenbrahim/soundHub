@@ -27,6 +27,7 @@ class GatewayRoutingTest {
     @org.junit.jupiter.api.BeforeEach
     void roles() throws Exception {
         when(tokens.verify("admin")).thenReturn(new FirebaseTokens.User("admin", "ADMIN"));
+        when(tokens.verify("artist")).thenReturn(new FirebaseTokens.User("artist", "ARTIST"));
         when(tokens.verify("listener")).thenReturn(new FirebaseTokens.User("buyer", "LISTENER"));
         when(tokens.verify("invalid")).thenThrow(new IllegalArgumentException());
     }
@@ -38,6 +39,16 @@ class GatewayRoutingTest {
                 .exchange().expectStatus().isUnauthorized();
         client.post().uri("/api/v1/tracks").headers(h -> h.setBearerAuth("listener"))
                 .header("X-SoundHub-Role", "ADMIN").exchange().expectStatus().isForbidden();
+    }
+
+    @Test
+    void analyticsRequiresVerifiedAdminEvenWithForgedHeaders() {
+        String uri = "/api/v1/analytics/sales?period=month";
+        client.get().uri(uri).exchange().expectStatus().isUnauthorized();
+        for (String role : List.of("artist", "listener")) {
+            client.get().uri(uri).headers(headers -> headers.setBearerAuth(role))
+                    .header("X-SoundHub-Role", "ADMIN").exchange().expectStatus().isForbidden();
+        }
     }
 
     private static final List<DisposableServer> services = new ArrayList<>();

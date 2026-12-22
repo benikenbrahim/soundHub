@@ -1,0 +1,25 @@
+.admin { display: grid; grid-template-columns: minmax(0,1fr); gap: 18px; padding-top: 14px; }
+.admin h1 { font-size: clamp(29px, 3vw, 42px); font-weight: 690; letter-spacing: -.05em; }
+.admin h2 { font-size: 19px; margin-bottom: 5px; }
+.admin select, .admin input { background: #0e0e14; border-radius: 12px; border: 1px solid #33333e; padding: 10px 14px; font-size: 14px; }
+.admin button:disabled { opacity: .6; cursor: wait; }
+.admin [role=alert] { color: #ffadad; }
+.admin-panel { min-width: 0; background: var(--surface); padding: clamp(16px,1.65vw,28px); border-radius: 19px; border: 1px solid var(--line); }
+.admin-charts, .admin .metrics { display: grid; gap: 16px; grid-template-columns: minmax(0,1.8fr) minmax(245px,1fr); }
+.admin .metrics { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.metrics dt { color: #c1bfcc; display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.metrics dd { font-size: 34px; font-weight: 650; margin-top: 8px; letter-spacing: -.04em; }
+.admin-ring { position: relative; margin: 5px auto; }
+.admin-ring strong { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-size: 23px; pointer-events: none; }
+.admin-ring small { font-size: 12px; font-weight: 450; color: var(--dim); }
+.admin .recharts-surface { stroke-width: 1; }
+.admin-track { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+@media (max-width: 1080px) {
+  .admin .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .admin-charts { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 540px) {
+  .metrics dt { flex-direction: column; align-items: start; font-size: 12px; }
+  .metrics dd { font-size: 27px; }
+  .admin-track .chip { padding: 7px 11px; }
+}

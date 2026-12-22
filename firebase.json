@@ -2,7 +2,7 @@
   "functions": {
     "source": "firebase/functions",
     "predeploy": ["npm --prefix \"$RESOURCE_DIR\" run build"],
-    "ignore": ["node_modules", "*.test.mjs", "src", "*.log"]
+    "ignore": ["node_modules", "*.test.mjs", "src", "*.log", ".env*", "*.pem", "*credentials*.json", "*service-account*.json", "*firebase-adminsdk*.json"]
   },
   "firestore": { "rules": "firebase/firestore.rules" },
   "storage": { "rules": "firebase/storage.rules" },

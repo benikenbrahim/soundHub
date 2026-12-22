@@ -1,0 +1,19 @@
+# Last overlay for cloud mode. Keep the gateway free of Google credentials.
+services:
+  api-gateway:
+    environment:
+      FIREBASE_PROJECT_ID: sound-hub-4436a
+      FIREBASE_AUTH_EMULATOR_HOST: ""
+  catalog-service:
+    user: "${CLOUD_ADC_UID:-10001}:10001"
+    environment:
+      FIREBASE_PROJECT_ID: sound-hub-4436a
+      FIREBASE_STORAGE_BUCKET: sound-hub-4436a.firebasestorage.app
+      FIREBASE_STORAGE_EMULATOR_HOST: ""
+  order-service:
+    user: "${CLOUD_ADC_UID:-10001}:10001"
+    environment:
+      FIREBASE_PROJECT_ID: sound-hub-4436a
+      FIRESTORE_EMULATOR_HOST: ""
+      # Firestore create triggers cannot pick up events written before deployment.
+      NOTIFICATIONS_ENABLED: ${CLOUD_NOTIFICATIONS_ENABLED:-false}

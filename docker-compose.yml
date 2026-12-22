@@ -144,6 +144,7 @@ services:
     environment:
       <<: *service-environment
       SERVER_PORT: 8085
+      SOUNDHUB_INTERNAL_TOKEN: ${SOUNDHUB_INTERNAL_TOKEN:?Set a random internal token in .env}
       ANALYTICS_DB_URL: jdbc:postgresql://postgres:5432/analytics_db
       ANALYTICS_DB_PASSWORD: ${ANALYTICS_DB_PASSWORD}
 

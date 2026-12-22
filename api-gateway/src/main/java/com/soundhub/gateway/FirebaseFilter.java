@@ -41,7 +41,10 @@ public class FirebaseFilter implements WebFilter {
                 .onErrorResume(error -> Mono.empty())
                 .switchIfEmpty(Mono.defer(() -> reject(exchange, HttpStatus.UNAUTHORIZED).then(Mono.empty())))
                 .flatMap(user -> {
-                    if (!allowed(path, request.getMethod(), user.role())) {
+                    boolean artistSales = "ARTIST".equals(user.role()) && HttpMethod.GET.equals(request.getMethod())
+                            && path.equals("/api/v1/orders")
+                            && java.util.List.of("studio").equals(request.getQueryParams().get("scope"));
+                    if (!artistSales && !allowed(path, request.getMethod(), user.role())) {
                         return reject(exchange, HttpStatus.FORBIDDEN);
                     }
                     var trusted = request.mutate().headers(headers -> {
@@ -49,7 +52,8 @@ public class FirebaseFilter implements WebFilter {
                         headers.set("X-SoundHub-Uid", user.uid());
                         headers.set("X-SoundHub-Role", user.role());
                         headers.remove("X-SoundHub-Token");
-                        if (path.startsWith("/api/v1/orders") || path.startsWith("/api/v1/tracks")) {
+                        if (path.startsWith("/api/v1/orders") || path.startsWith("/api/v1/tracks")
+                                || path.equals("/api/v1/analytics") || path.startsWith("/api/v1/analytics/")) {
                             headers.set("X-SoundHub-Token", internalToken);
                         }
                     }).build();

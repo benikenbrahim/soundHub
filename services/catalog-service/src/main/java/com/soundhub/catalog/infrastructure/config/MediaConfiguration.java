@@ -11,7 +11,7 @@ public class MediaConfiguration {
 
     @Bean
     public MediaService mediaService(QueryTracksUseCase tracks, MediaRepository files, MediaStorage storage,
-                                     LicenseAccess licenses) {
-        return new MediaService(tracks, files, storage, licenses);
+                                     LicenseAccess licenses, AudioPreview previews) {
+        return new MediaService(tracks, files, storage, licenses, previews);
     }
 }

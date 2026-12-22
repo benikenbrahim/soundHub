@@ -68,6 +68,10 @@ public class ServiceAccess implements WebMvcConfigurer, HandlerInterceptor {
         }
         boolean artist = "ARTIST".equals(role);
         boolean listener = "LISTENER".equals(role);
+        if (!catalog && artist && read && "/api/v1/orders".equals(request.getRequestURI())
+                && java.util.Arrays.equals(request.getParameterValues("scope"), new String[]{"studio"})) {
+            return true;
+        }
         if (catalog ? !(artist || (listener && read)) : !listener) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }

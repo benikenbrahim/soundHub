@@ -13,7 +13,15 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice(assignableTypes = OrderController.class)
 public class OrderExceptionHandler {
 
-    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ProblemDetail invalidFields(MethodArgumentNotValidException error) {
+        if (error.getBindingResult().hasFieldErrors("offer")) {
+            return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "This offer is unavailable.");
+        }
+        return invalidRequest();
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
     public ProblemDetail invalidRequest() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Provide a valid trackId UUID.");
     }

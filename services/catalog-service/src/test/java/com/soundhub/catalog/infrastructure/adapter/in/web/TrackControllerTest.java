@@ -34,6 +34,9 @@ class TrackControllerTest {
     @MockitoBean
     private TrackRepository trackRepository;
 
+    @MockitoBean
+    private com.soundhub.catalog.application.port.out.StudioRepository studio;
+
     @Test
     void returnsCreatedWithTheDraftTrack() throws Exception {
         when(trackRepository.save(any())).thenAnswer(call -> call.getArgument(0));
